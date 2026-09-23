@@ -27,7 +27,9 @@ class SaleInvoiceTest extends TestCase
         $this->actingAsAdmin()->get(route('invoices.create'))
             ->assertOk()
             ->assertSee('Create Invoice')
-            ->assertSee('Invoice Date');
+            ->assertSee('Invoice Date')
+            ->assertSee('Ksh')
+            ->assertSee('%');
     }
 
     public function test_creating_an_invoice_posts_sale_and_deducts_stock(): void
@@ -70,6 +72,31 @@ class SaleInvoiceTest extends TestCase
                 ->where('source_id', $sale->id)
                 ->first()
         );
+    }
+
+    public function test_invoice_percentage_discount_reduces_total(): void
+    {
+        $this->actingAsAdmin()->post(route('invoices.store'), [
+            'customer_id' => $this->customer->id,
+            'sale_date' => now()->toDateString(),
+            'discount_type' => 'percent',
+            'discount_value' => 10,
+            'items' => [
+                [
+                    'product_id' => $this->product->id,
+                    'quantity' => 2,
+                    'unit_price' => 100,
+                    'tax_rate' => 0,
+                    'discount_type' => 'fixed',
+                    'discount_value' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $sale = Sale::query()->where('document_type', Sale::TYPE_INVOICE)->latest('id')->first();
+        $this->assertEquals(10.0, (float) $sale->discount_percent);
+        $this->assertEquals(20.0, (float) $sale->discount_amount);
+        $this->assertEquals(180.0, (float) $sale->total);
     }
 
     public function test_cashier_cannot_open_invoice_page(): void

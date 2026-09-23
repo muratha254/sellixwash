@@ -1851,6 +1851,32 @@ table.dataTable thead .sorting_desc {
     text-align: right;
 }
 
+.sx-discount-pair {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.sx-discount-pair select.form-control {
+    width: 72px;
+    min-width: 72px;
+    padding-left: 4px;
+    padding-right: 4px;
+    text-align: left;
+}
+
+.sx-discount-pair input.form-control {
+    width: 90px;
+}
+
+.sx-po-total-row .sx-discount-pair .form-control {
+    text-align: right;
+}
+
+.sx-po-total-row .sx-discount-pair select.form-control {
+    text-align: left;
+}
+
 .sx-po-pay {
     background: #f3f3f3;
     padding: 16px 18px 8px;

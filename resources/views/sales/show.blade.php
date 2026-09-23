@@ -357,8 +357,15 @@
                     @csrf
                     @method('PUT')
                     <div class="form-group">
-                        <label class="sx-req">Discount Amount*</label>
-                        <input type="number" step="0.01" min="0" max="{{ number_format((float) $sale->subtotal, 2, '.', '') }}" name="discount_amount" class="form-control" required value="{{ number_format((float) $sale->discount_amount, 2, '.', '') }}">
+                        <label class="sx-req">Discount Type*</label>
+                        <select name="discount_type" id="sx-sale-discount-type" class="form-control">
+                            <option value="fixed" @if((float) $sale->discount_percent <= 0) selected @endif>Fixed amount (Ksh)</option>
+                            <option value="percent" @if((float) $sale->discount_percent > 0) selected @endif>Percentage (%)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="sx-req">Discount*</label>
+                        <input type="number" step="0.01" min="0" name="discount_value" id="sx-sale-discount-value" class="form-control" required value="{{ number_format((float) $sale->discount_percent > 0 ? $sale->discount_percent : $sale->discount_amount, 2, '.', '') }}">
                     </div>
                     <div class="sx-form-actions">
                         <button type="submit" class="btn btn-success">Submit</button>

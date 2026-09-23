@@ -13,6 +13,7 @@ use App\Services\AuditLogger;
 use App\Services\DocumentNumberService;
 use App\Services\InventoryService;
 use App\Services\LoyaltyService;
+use App\Support\DiscountCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -86,7 +87,7 @@ class SaleInvoiceController extends Controller
                     'status' => Sale::STATUS_COMPLETED,
                     'payment_status' => Sale::PAYMENT_UNPAID,
                     'subtotal' => $totals['subtotal'],
-                    'discount_percent' => 0,
+                    'discount_percent' => $totals['discount_percent'],
                     'discount_amount' => $totals['discount_amount'],
                     'tax_amount' => $totals['tax_amount'],
                     'total' => $totals['total'],
@@ -181,6 +182,8 @@ class SaleInvoiceController extends Controller
             })],
             'sale_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:sale_date',
+            'discount_type' => 'nullable|in:fixed,percent',
+            'discount_value' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:2000',
             'items' => 'required|array|min:1',
@@ -190,6 +193,8 @@ class SaleInvoiceController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.0001',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.tax_rate' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:fixed,percent',
+            'items.*.discount_value' => 'nullable|numeric|min:0',
             'items.*.discount_amount' => 'nullable|numeric|min:0',
         ]);
 
@@ -204,8 +209,12 @@ class SaleInvoiceController extends Controller
             $taxRate = array_key_exists('tax_rate', $row) && $row['tax_rate'] !== null && $row['tax_rate'] !== ''
                 ? (float) $row['tax_rate']
                 : (float) (optional($product->tax)->rate ?? 0);
-            $lineDiscount = min(round((float) ($row['discount_amount'] ?? 0), 2), round($qty * $unitPrice, 2));
             $base = round($qty * $unitPrice, 2);
+            $lineDiscount = DiscountCalculator::money(
+                $row['discount_type'] ?? 'fixed',
+                $row['discount_value'] ?? $row['discount_amount'] ?? 0,
+                $base
+            );
             $taxable = round(max(0, $base - $lineDiscount), 2);
             $taxAmt = round($taxable * ($taxRate / 100), 2);
             $lineTotal = round($taxable + $taxAmt, 2);
@@ -224,7 +233,9 @@ class SaleInvoiceController extends Controller
             ];
         }
 
-        $headerDiscount = min(round((float) ($data['discount_amount'] ?? 0), 2), round($subtotal, 2));
+        $headerType = $data['discount_type'] ?? 'fixed';
+        $headerValue = $data['discount_value'] ?? $data['discount_amount'] ?? 0;
+        $headerDiscount = DiscountCalculator::money($headerType, $headerValue, round($subtotal, 2));
         $total = round(max(0, $subtotal - $headerDiscount + $taxTotal), 2);
 
         return [
@@ -233,6 +244,7 @@ class SaleInvoiceController extends Controller
             [
                 'subtotal' => round($subtotal, 2),
                 'discount_amount' => $headerDiscount,
+                'discount_percent' => DiscountCalculator::percentStored($headerType, $headerValue),
                 'tax_amount' => round($taxTotal, 2),
                 'total' => $total,
             ],

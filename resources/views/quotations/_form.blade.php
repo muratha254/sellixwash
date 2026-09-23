@@ -9,7 +9,8 @@
                     'quantity' => (float) $item->quantity,
                     'unit_price' => (float) $item->unit_price,
                     'tax_rate' => (float) $item->tax_rate,
-                    'discount_amount' => (float) $item->discount_amount,
+                    'discount_type' => 'fixed',
+                    'discount_value' => (float) $item->discount_amount,
                 ];
             })->values()->all();
         } else {
@@ -18,7 +19,8 @@
                 'quantity' => 1,
                 'unit_price' => '',
                 'tax_rate' => '',
-                'discount_amount' => 0,
+                'discount_type' => 'fixed',
+                'discount_value' => 0,
             ]];
         }
     }
@@ -78,7 +80,7 @@
                 <th style="width:100px;">Qty</th>
                 <th style="width:120px;">Unit Price</th>
                 <th style="width:90px;">Tax %</th>
-                <th style="width:110px;">Discount</th>
+                <th style="width:150px;">Discount</th>
                 <th style="width:120px;">Line Total</th>
                 <th style="width:60px;">Action</th>
             </tr>
@@ -109,7 +111,13 @@
                         <input type="number" step="0.01" min="0" name="items[{{ $index }}][tax_rate]" class="form-control sx-qt-tax" value="{{ $item['tax_rate'] ?? '' }}">
                     </td>
                     <td>
-                        <input type="number" step="0.01" min="0" name="items[{{ $index }}][discount_amount]" class="form-control sx-qt-discount" value="{{ $item['discount_amount'] ?? 0 }}">
+                        <div class="sx-discount-pair">
+                            <select name="items[{{ $index }}][discount_type]" class="form-control sx-qt-discount-type">
+                                <option value="fixed" @if(($item['discount_type'] ?? 'fixed') === 'fixed') selected @endif>Ksh</option>
+                                <option value="percent" @if(($item['discount_type'] ?? '') === 'percent') selected @endif>%</option>
+                            </select>
+                            <input type="number" step="0.01" min="0" name="items[{{ $index }}][discount_value]" class="form-control sx-qt-discount" value="{{ $item['discount_value'] ?? $item['discount_amount'] ?? 0 }}">
+                        </div>
                     </td>
                     <td class="sx-qt-line-total text-right">0.00</td>
                     <td>
@@ -129,7 +137,13 @@
         <div class="sx-po-total-row"><span>Subtotal</span><strong>Ksh <span id="sx-qt-subtotal">0.00</span></strong></div>
         <div class="sx-po-total-row">
             <span>Discount</span>
-            <input type="number" step="0.01" min="0" name="discount_amount" id="sx-qt-header-discount" class="form-control input-sm" value="{{ old('discount_amount', $quotation->discount_amount ?? 0) }}">
+            <div class="sx-discount-pair">
+                <select name="discount_type" id="sx-qt-discount-type" class="form-control input-sm">
+                    <option value="fixed" @if(old('discount_type', 'fixed') === 'fixed') selected @endif>Ksh</option>
+                    <option value="percent" @if(old('discount_type') === 'percent') selected @endif>%</option>
+                </select>
+                <input type="number" step="0.01" min="0" name="discount_value" id="sx-qt-header-discount" class="form-control input-sm" value="{{ old('discount_value', old('discount_amount', $quotation->discount_amount ?? 0)) }}">
+            </div>
         </div>
         <div class="sx-po-total-row"><span>Tax</span><strong>Ksh <span id="sx-qt-tax">0.00</span></strong></div>
         <div class="sx-po-total-row"><span>Grand Total</span><strong>Ksh <span id="sx-qt-grand">0.00</span></strong></div>
@@ -165,7 +179,13 @@
             <input type="number" step="0.01" min="0" name="items[__INDEX__][tax_rate]" class="form-control sx-qt-tax" value="">
         </td>
         <td>
-            <input type="number" step="0.01" min="0" name="items[__INDEX__][discount_amount]" class="form-control sx-qt-discount" value="0">
+            <div class="sx-discount-pair">
+                <select name="items[__INDEX__][discount_type]" class="form-control sx-qt-discount-type">
+                    <option value="fixed" selected>Ksh</option>
+                    <option value="percent">%</option>
+                </select>
+                <input type="number" step="0.01" min="0" name="items[__INDEX__][discount_value]" class="form-control sx-qt-discount" value="0">
+            </div>
         </td>
         <td class="sx-qt-line-total text-right">0.00</td>
         <td>

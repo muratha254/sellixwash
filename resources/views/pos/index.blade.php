@@ -123,6 +123,34 @@
     </div>
 </div>
 
+<div class="modal fade" id="sx-pos-discount-modal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content sx-conversion-modal">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">Discount</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="sx-pos-disc-type" class="form-control">
+                        <option value="fixed">Fixed amount (Ksh)</option>
+                        <option value="percent">Percentage (%)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Value</label>
+                    <input type="number" step="0.01" min="0" id="sx-pos-disc-value" class="form-control" value="0">
+                </div>
+                <div class="sx-form-actions">
+                    <button type="button" class="btn btn-success" id="sx-pos-disc-apply">Apply</button>
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="sx-pos-customer-modal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content sx-conversion-modal">
@@ -279,7 +307,8 @@
     var holdsUrl = @json(route('pos.holds'));
     var token = $('meta[name="csrf-token"]').attr('content');
     var cart = [];
-    var discount = 0;
+    var discountType = 'fixed';
+    var discountValue = 0;
     var holdId = null;
     var categoryId = null;
     var page = 1;
@@ -311,7 +340,9 @@
             amount += linePrice(row) * row.quantity;
             tax += lineTax(row) * row.quantity;
         });
-        var disc = Math.min(amount, discount);
+        var disc = discountType === 'percent'
+            ? Math.min(amount, amount * (Math.min(100, Math.max(0, discountValue)) / 100))
+            : Math.min(amount, Math.max(0, discountValue));
         return {
             qty: qty,
             amount: amount,
@@ -381,7 +412,9 @@
             sale_date: $('#sx-pos-date').val(),
             due_date: $('#sx-pos-due').val(),
             document_type: $('#sx-pos-doctype').val(),
-            discount_amount: discount,
+            discount_type: discountType,
+            discount_value: discountValue,
+            discount_amount: totals().discount,
             items: cart.map(function (row) {
                 return { product_id: row.id, quantity: row.quantity };
             })
@@ -390,7 +423,8 @@
 
     function resetCart() {
         cart = [];
-        discount = 0;
+        discountType = 'fixed';
+        discountValue = 0;
         holdId = null;
         renderCart();
     }
@@ -581,9 +615,17 @@
     $('#sx-pos-new').on('click', resetCart);
     $('#sx-pos-disc-btn').on('click', function (e) {
         e.preventDefault();
-        var value = window.prompt('Discount amount', discount || 0);
-        if (value === null) return;
-        discount = Math.max(0, parseFloat(value) || 0);
+        $('#sx-pos-disc-type').val(discountType);
+        $('#sx-pos-disc-value').val(discountValue || 0);
+        $('#sx-pos-discount-modal').modal('show');
+    });
+    $('#sx-pos-disc-apply').on('click', function () {
+        discountType = $('#sx-pos-disc-type').val() === 'percent' ? 'percent' : 'fixed';
+        discountValue = Math.max(0, parseFloat($('#sx-pos-disc-value').val()) || 0);
+        if (discountType === 'percent') {
+            discountValue = Math.min(100, discountValue);
+        }
+        $('#sx-pos-discount-modal').modal('hide');
         renderCart();
     });
 
@@ -881,7 +923,13 @@
     function loadHold(url) {
         $.getJSON(url).done(function (data) {
             holdId = data.id;
-            discount = data.discount_amount || 0;
+            if ((parseFloat(data.discount_percent) || 0) > 0) {
+                discountType = 'percent';
+                discountValue = parseFloat(data.discount_percent) || 0;
+            } else {
+                discountType = 'fixed';
+                discountValue = parseFloat(data.discount_amount) || 0;
+            }
             if (data.customer_id) $('#sx-pos-customer').val(data.customer_id);
             if (data.due_date) $('#sx-pos-due').val(data.due_date);
             cart = (data.items || []).map(function (item) {

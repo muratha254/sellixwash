@@ -15,6 +15,7 @@ use App\Services\InventoryService;
 use App\Services\AccountingPoster;
 use App\Services\LoyaltyService;
 use App\Services\AuditLogger;
+use App\Support\DiscountCalculator;
 use Illuminate\Http\Request;
 use PDF;
 use Illuminate\Support\Carbon;
@@ -226,14 +227,20 @@ class SaleController extends Controller
 
         $max = max(0.01, (float) $sale->subtotal);
         $data = $request->validate([
-            'discount_amount' => 'required|numeric|min:0|max:' . $max,
+            'discount_type' => 'nullable|in:fixed,percent',
+            'discount_value' => 'required|numeric|min:0',
         ]);
 
-        $discount = round((float) $data['discount_amount'], 2);
+        $type = DiscountCalculator::normalizeType($data['discount_type'] ?? 'fixed');
+        if ($type === 'percent' && (float) $data['discount_value'] > 100) {
+            return back()->withInput()->with('error', 'Percentage discount cannot exceed 100%.');
+        }
+
+        $discount = DiscountCalculator::money($type, $data['discount_value'], $max);
         $total = round(max(0, (float) $sale->subtotal - $discount), 2);
         $sale->update([
             'discount_amount' => $discount,
-            'discount_percent' => 0,
+            'discount_percent' => DiscountCalculator::percentStored($type, $data['discount_value']),
             'total' => $total,
         ]);
         $this->syncPaymentState($sale);

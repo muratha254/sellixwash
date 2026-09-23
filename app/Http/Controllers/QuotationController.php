@@ -15,6 +15,7 @@ use App\Services\AuditLogger;
 use App\Services\DocumentNumberService;
 use App\Services\InventoryService;
 use App\Services\LoyaltyService;
+use App\Support\DiscountCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -366,6 +367,8 @@ class QuotationController extends Controller
             })],
             'quote_date' => 'required|date',
             'valid_until' => 'nullable|date|after_or_equal:quote_date',
+            'discount_type' => 'nullable|in:fixed,percent',
+            'discount_value' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:2000',
             'terms' => 'nullable|string|max:5000',
@@ -376,6 +379,8 @@ class QuotationController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.0001',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.tax_rate' => 'nullable|numeric|min:0',
+            'items.*.discount_type' => 'nullable|in:fixed,percent',
+            'items.*.discount_value' => 'nullable|numeric|min:0',
             'items.*.discount_amount' => 'nullable|numeric|min:0',
         ]);
 
@@ -390,8 +395,12 @@ class QuotationController extends Controller
             $taxRate = array_key_exists('tax_rate', $row) && $row['tax_rate'] !== null && $row['tax_rate'] !== ''
                 ? (float) $row['tax_rate']
                 : (float) (optional($product->tax)->rate ?? 0);
-            $lineDiscount = min(round((float) ($row['discount_amount'] ?? 0), 2), round($qty * $unitPrice, 2));
             $base = round($qty * $unitPrice, 2);
+            $lineDiscount = DiscountCalculator::money(
+                $row['discount_type'] ?? 'fixed',
+                $row['discount_value'] ?? $row['discount_amount'] ?? 0,
+                $base
+            );
             $taxable = round(max(0, $base - $lineDiscount), 2);
             $taxAmt = round($taxable * ($taxRate / 100), 2);
             $lineTotal = round($taxable + $taxAmt, 2);
@@ -410,7 +419,11 @@ class QuotationController extends Controller
             ];
         }
 
-        $headerDiscount = min(round((float) ($data['discount_amount'] ?? 0), 2), round($subtotal, 2));
+        $headerDiscount = DiscountCalculator::money(
+            $data['discount_type'] ?? 'fixed',
+            $data['discount_value'] ?? $data['discount_amount'] ?? 0,
+            round($subtotal, 2)
+        );
         $total = round(max(0, $subtotal - $headerDiscount + $taxTotal), 2);
 
         return [

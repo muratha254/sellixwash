@@ -17,6 +17,7 @@ use App\Services\SettingsService;
 use App\Services\AccountingPoster;
 use App\Services\LoyaltyService;
 use App\Services\AuditLogger;
+use App\Support\DiscountCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -185,6 +186,7 @@ class PosController extends Controller
             'customer_id' => $sale->customer_id,
             'due_date' => optional($sale->due_date)->format('Y-m-d'),
             'discount_amount' => (float) $sale->discount_amount,
+            'discount_percent' => (float) $sale->discount_percent,
             'items' => $sale->items->map(function (SaleItem $item) use ($branchId) {
                 $payload = $item->product
                     ? $this->productPayload($item->product, $branchId)
@@ -370,6 +372,8 @@ class PosController extends Controller
             'sale_date' => 'required|date',
             'due_date' => 'nullable|date',
             'document_type' => 'required|in:pos,invoice',
+            'discount_type' => 'nullable|in:fixed,percent',
+            'discount_value' => 'nullable|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
@@ -414,7 +418,9 @@ class PosController extends Controller
 
         $subtotal = round(collect($lines)->sum('line_total'), 2);
         $taxTotal = round(collect($lines)->sum('tax_amount'), 2);
-        $discount = min($subtotal, (float) ($data['discount_amount'] ?? 0));
+        $discountType = $data['discount_type'] ?? 'fixed';
+        $discountValue = $data['discount_value'] ?? $data['discount_amount'] ?? 0;
+        $discount = DiscountCalculator::money($discountType, $discountValue, $subtotal);
         $total = round(max(0, $subtotal - $discount), 2);
         $paid = min($total, $payAmount);
         $isInvoice = ($data['document_type'] ?? Sale::TYPE_POS) === Sale::TYPE_INVOICE;
@@ -432,6 +438,7 @@ class PosController extends Controller
                 ? Sale::PAYMENT_UNPAID
                 : ($paid <= 0 ? Sale::PAYMENT_UNPAID : ($paid + 0.009 >= $total ? Sale::PAYMENT_PAID : Sale::PAYMENT_PARTIAL)),
             'subtotal' => $subtotal,
+            'discount_percent' => DiscountCalculator::percentStored($discountType, $discountValue),
             'discount_amount' => $discount,
             'tax_amount' => $taxTotal,
             'total' => $total,
@@ -511,7 +518,11 @@ class PosController extends Controller
             $payload = $this->productPayload($product, $branchId);
             $subtotal += $payload['price'] * (float) $row['quantity'];
         }
-        $discount = min($subtotal, (float) ($data['discount_amount'] ?? 0));
+        $discount = DiscountCalculator::money(
+            $data['discount_type'] ?? 'fixed',
+            $data['discount_value'] ?? $data['discount_amount'] ?? 0,
+            $subtotal
+        );
 
         return ['total' => round(max(0, $subtotal - $discount), 2)];
     }

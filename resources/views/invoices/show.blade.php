@@ -103,7 +103,7 @@
         </div>
         <div class="sx-po-totals-right">
             <div class="sx-po-total-row"><span>Subtotal</span><strong>Ksh {{ number_format((float) $sale->subtotal, 2) }}</strong></div>
-            <div class="sx-po-total-row"><span>Discount</span><strong>Ksh {{ number_format((float) $sale->discount_amount, 2) }}</strong></div>
+            <div class="sx-po-total-row"><span>Discount @if((float) $sale->discount_percent > 0)({{ number_format((float) $sale->discount_percent, 2) }}%)@endif</span><strong>Ksh {{ number_format((float) $sale->discount_amount, 2) }}</strong></div>
             <div class="sx-po-total-row"><span>Tax</span><strong>Ksh {{ number_format((float) $sale->tax_amount, 2) }}</strong></div>
             <div class="sx-po-total-row"><span>Grand Total</span><strong>Ksh {{ number_format((float) $sale->total, 2) }}</strong></div>
             <div class="sx-po-total-row"><span>Paid</span><strong>Ksh {{ number_format((float) $sale->paid_amount, 2) }}</strong></div>
