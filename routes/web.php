@@ -22,6 +22,7 @@ use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\DocumentFileController;
 use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\QuotationController;
+use App\Http\Controllers\SaleInvoiceController;
 use App\Http\Controllers\HrDashboardController;
 use App\Http\Controllers\HrDepartmentController;
 use App\Http\Controllers\HrDesignationController;
@@ -417,6 +418,19 @@ Route::middleware('auth')->group(function () {
         Route::put('/sales/{sale}/discount', [SaleController::class, 'applyDiscount'])->name('sales.discount');
         Route::post('/sales/{sale}/remove-vat', [SaleController::class, 'removeVat'])->name('sales.remove-vat');
     });
+
+    Route::get('/invoices/create', [SaleInvoiceController::class, 'create'])
+        ->middleware('permission:invoices.create')
+        ->name('invoices.create');
+    Route::get('/invoices', [SaleInvoiceController::class, 'index'])
+        ->middleware('permission:invoices.view')
+        ->name('invoices.index');
+    Route::post('/invoices', [SaleInvoiceController::class, 'store'])
+        ->middleware('permission:invoices.create')
+        ->name('invoices.store');
+    Route::get('/invoices/{sale}', [SaleInvoiceController::class, 'show'])
+        ->middleware('permission:invoices.view')
+        ->name('invoices.show');
 
     Route::get('/quotations/create', [QuotationController::class, 'create'])
         ->middleware('permission:quotations.create')

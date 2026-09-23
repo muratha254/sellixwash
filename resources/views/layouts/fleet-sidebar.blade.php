@@ -19,7 +19,7 @@
 
     $salesOpen = in_array($active, [
         'sales.pos', 'sales.index', 'sales.returns', 'sales.voids', 'sales.credit-notes', 'sales.orders',
-        'quotations.index',
+        'quotations.index', 'invoices.index', 'invoices.create',
     ], true);
 
     $supplierOpen = in_array($active, [
@@ -93,7 +93,7 @@
             'label' => 'Sales',
             'icon' => 'fa-shopping-cart',
             'url' => '#',
-            'show' => $can('sales.view') || $can('pos.view'),
+            'show' => $can('sales.view') || $can('pos.view') || $can('invoices.view'),
             'open' => $salesOpen,
             'children' => [
                 ['key' => 'sales.pos', 'label' => 'POS', 'icon' => 'fa-shopping-cart', 'url' => route('pos.index'), 'show' => $can('pos.view')],
@@ -102,6 +102,7 @@
                 ['key' => 'sales.voids', 'label' => 'Cancelled Sales (Voids)', 'icon' => 'fa-times-circle', 'url' => route('sales.voids'), 'show' => $can('sales.void') || $can('pos.void')],
                 ['key' => 'sales.credit-notes', 'label' => 'Credit Notes', 'icon' => 'fa-list', 'url' => route('sales.credit-notes'), 'show' => $can('sales.view') || $can('sales.credit_note') || $can('sales.return')],
                 ['key' => 'quotations.index', 'label' => 'Quotations', 'icon' => 'fa-file-text-o', 'url' => route('quotations.index'), 'show' => $can('quotations.view')],
+                ['key' => 'invoices.index', 'label' => 'Invoices', 'icon' => 'fa-file-text', 'url' => route('invoices.index'), 'show' => $can('invoices.view')],
                 ['key' => 'sales.orders', 'label' => 'Order Screen', 'icon' => 'fa-desktop', 'url' => route('sales.orders'), 'show' => $can('sales.create') || $can('pos.operate') || $can('pos.view')],
             ],
         ],

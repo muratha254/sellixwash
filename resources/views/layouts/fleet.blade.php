@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/font-awesome/css/font-awesome.min.css') }}">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic">
     <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=10">
-    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=60">
+    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=61">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     @if (! empty($fleetSetting))
     <style>
@@ -114,6 +114,26 @@
                 form.action = trigger.getAttribute('data-url');
                 HTMLFormElement.prototype.submit.call(form);
             });
+        });
+
+        $(document).on('show.bs.dropdown', '.btn-group', function () {
+            var $group = $(this);
+            var $menu = $group.children('.dropdown-menu');
+            var $host = $group.closest('.sx-items-body, .sx-box, .table-responsive');
+            $host.addClass('sx-dropdown-open');
+            $group.closest('.table-responsive').css('overflow', 'visible');
+
+            var menuHeight = $menu.outerHeight() || 180;
+            var toggleBottom = $group.offset().top + $group.outerHeight() - $(window).scrollTop();
+            var spaceBelow = $(window).height() - toggleBottom;
+            $group.toggleClass('dropup', spaceBelow < menuHeight + 12);
+        });
+
+        $(document).on('hide.bs.dropdown', '.btn-group', function () {
+            var $group = $(this);
+            $group.removeClass('dropup');
+            $group.closest('.sx-items-body, .sx-box, .table-responsive').removeClass('sx-dropdown-open');
+            $group.closest('.table-responsive').css('overflow', '');
         });
     </script>
     <script>

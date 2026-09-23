@@ -1179,9 +1179,22 @@ table.dataTable thead .sorting_desc {
     border-color: #367fa9;
 }
 
+.sx-items-body.sx-dropdown-open,
+.sx-items-body.sx-dropdown-open .table-responsive,
+.sx-items-body.sx-dropdown-open .dataTables_wrapper,
+.sx-box.sx-dropdown-open {
+    overflow: visible !important;
+}
+
+.sx-gold-table .btn-group.open {
+    position: relative;
+    z-index: 2000;
+}
+
 .sx-action-menu {
     min-width: 190px;
     padding: 6px 0;
+    z-index: 2010;
 }
 
 .sx-action-menu > li > a {
