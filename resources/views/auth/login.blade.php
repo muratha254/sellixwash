@@ -81,6 +81,7 @@
                     <i class="fa fa-sign-in"></i>
                 </button>
             </form>
+            <button type="button" class="login-pwa-install" data-pwa-install hidden>Install App</button>
         </div>
 
         <div class="login-card-footer">

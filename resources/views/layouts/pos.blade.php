@@ -6,6 +6,7 @@
     <title>{{ $systemName ?? fleet_system_name() }} | POS</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    @include('layouts.partials.pwa-head')
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/bootstrap/dist/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/font-awesome/css/font-awesome.min.css') }}">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700">
@@ -30,6 +31,7 @@
                 <span class="pos-hold-badge" id="sx-pos-hold-count">{{ (int) $heldCount }}</span>
             </button>
             <a href="{{ route('dashboard', [], false) }}" class="pos-top-link" id="sx-pos-dashboard" onclick="window.location.href=this.getAttribute('href'); return false;"><i class="fa fa-dashboard"></i> Dashboard</a>
+            <button type="button" class="pos-top-link pos-pwa-install" data-pwa-install hidden><i class="fa fa-download"></i> Install App</button>
             <form action="{{ route('logout') }}" method="post" class="pos-logout-form">
                 @csrf
                 <button type="submit" class="pos-logout">LOGOUT</button>
@@ -49,5 +51,6 @@
     <script src="{{ asset('AdminLTE-2/bower_components/bootstrap/dist/js/bootstrap.min.js') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @stack('scripts')
+    @include('layouts.partials.pwa-scripts')
 </body>
 </html>

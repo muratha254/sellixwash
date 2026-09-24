@@ -104,6 +104,9 @@
             Dashboard
         </a>
         @endif
+        <button type="button" class="sx-header-btn sx-pwa-install" data-pwa-install hidden>
+            <i class="fa fa-download"></i> Install App
+        </button>
         <form action="{{ route('logout') }}" method="post" style="display:inline;margin:0;">
             @csrf
             <button type="submit" class="sx-logout-btn">LOGOUT</button>

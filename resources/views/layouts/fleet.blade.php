@@ -6,6 +6,7 @@
     <title>{{ $systemName ?? fleet_system_name() }} | @yield('title', 'Dashboard')</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    @include('layouts.partials.pwa-head')
 
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/bootstrap/dist/css/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/font-awesome/css/font-awesome.min.css') }}">
@@ -171,5 +172,6 @@
         })();
     </script>
     @stack('scripts')
+    @include('layouts.partials.pwa-scripts')
 </body>
 </html>
