@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sellix-app-cache-v1';
+const CACHE_NAME = 'sellix-app-cache-v2';
 
 const PRECACHE_URLS = [
   './offline.html',

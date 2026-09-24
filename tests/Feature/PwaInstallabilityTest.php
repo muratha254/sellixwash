@@ -31,7 +31,7 @@ class PwaInstallabilityTest extends TestCase
         $this->get(route('pwa.sw'))
             ->assertOk()
             ->assertHeader('Service-Worker-Allowed')
-            ->assertSee('sellix-app-cache-v1', false)
+            ->assertSee('sellix-app-cache-v2', false)
             ->assertDontSee('password', false);
     }
 
