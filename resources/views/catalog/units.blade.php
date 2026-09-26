@@ -8,8 +8,8 @@
 
 @section('content')
 @include('layouts.partials.page-header', [
-    'title' => 'Units List',
-    'subtitle' => 'View/Search Units',
+    'title' => 'Units (Stock & Purchase)',
+    'subtitle' => 'Add stock units (KG) and purchase units (Bag, Sack, Carton)',
     'backUrl' => route('products.index'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],

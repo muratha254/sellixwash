@@ -15,6 +15,7 @@ use App\Services\DocumentNumberService;
 use App\Services\InventoryService;
 use App\Services\AccountingPoster;
 use App\Services\AuditLogger;
+use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -113,7 +114,7 @@ class PurchaseController extends Controller
             $taxTotal += $taxAmt;
             $discountTotal += $discountAmt;
             $product = Product::query()->findOrFail($line['product_id']);
-            $lines[] = [
+            $lines[] = $this->withPurchaseConversion([
                 'product' => $product,
                 'quantity' => $qty,
                 'unit_cost' => $cost,
@@ -124,7 +125,7 @@ class PurchaseController extends Controller
                 'discount_amount' => $discountAmt,
                 'line_total' => $lineTotal,
                 'expiry_date' => $line['expiry_date'] ?? null,
-            ];
+            ]);
         }
 
         $expenses = collect($data['expenses'] ?? [])
@@ -195,7 +196,10 @@ class PurchaseController extends Controller
                         'purchase_order_id' => $purchase->id,
                         'product_id' => $line['product']->id,
                         'description' => $line['product']->name,
+                        'unit_name' => $line['unit_name'],
+                        'unit_factor' => $line['unit_factor'],
                         'quantity' => $line['quantity'],
+                        'quantity_base' => $line['quantity_base'],
                         'quantity_received' => $receive ? $line['quantity'] : 0,
                         'unit_cost' => $line['unit_cost'],
                         'selling_price' => $line['selling_price'],
@@ -213,10 +217,13 @@ class PurchaseController extends Controller
                             'branch_id' => $branchId,
                             'product_id' => $line['product']->id,
                             'type' => \App\Models\StockMovement::PURCHASE_RECEIPT,
-                            'quantity_in' => $line['quantity'],
-                            'unit_cost' => $line['unit_cost'],
+                            'quantity_in' => $line['quantity_base'],
+                            'unit_cost' => $line['cost_per_base'],
+                            'unit_name' => $line['unit_name'],
+                            'unit_factor' => $line['unit_factor'],
+                            'quantity_entered' => $line['quantity'],
                             'user_id' => auth()->id(),
-                            'notes' => 'Purchase ' . $purchase->number,
+                            'notes' => 'Purchase ' . $purchase->number . ' · ' . $line['quantity'] . ' ' . $line['unit_name'],
                             'reference_type' => PurchaseOrder::class,
                             'reference_id' => $purchase->id,
                             'reference_number' => $purchase->number,
@@ -242,8 +249,8 @@ class PurchaseController extends Controller
                             'retail_price' => $line['selling_price'],
                             'wholesale_price' => $line['product']->wholesale_price ?? 0,
                             'promo_price' => $line['product']->promo_price ?? 0,
-                            'stocked_qty' => $line['quantity'],
-                            'balance_qty' => $line['quantity'],
+                            'stocked_qty' => $line['quantity_base'],
+                            'balance_qty' => $line['quantity_base'],
                             'is_active' => true,
                         ]);
                     } elseif ($receive) {
@@ -395,7 +402,10 @@ class PurchaseController extends Controller
                     'purchase_order_id' => $purchase->id,
                     'product_id' => $line['product']->id,
                     'description' => $line['product']->name,
+                    'unit_name' => $line['unit_name'] ?? null,
+                    'unit_factor' => $line['unit_factor'] ?? 1,
                     'quantity' => $line['quantity'],
+                    'quantity_base' => $line['quantity_base'] ?? $line['quantity'],
                     'quantity_received' => 0,
                     'unit_cost' => $line['unit_cost'],
                     'selling_price' => $line['selling_price'],
@@ -658,6 +668,14 @@ class PurchaseController extends Controller
             $item->update(['quantity_received' => $item->quantity]);
             $lineTotal = round($qty * (float) $item->unit_cost, 2);
             $receiptTotal += $lineTotal;
+            $factor = (float) ($item->unit_factor ?: 0);
+            if ($factor <= 0) {
+                $conversion = app(UnitConversionService::class);
+                $factor = $item->product ? $conversion->purchaseFactor($item->product) : 1;
+            }
+            $qtyBase = round($qty * $factor, 6);
+            $costPerBase = $factor > 0 ? round((float) $item->unit_cost / $factor, 6) : (float) $item->unit_cost;
+            $unitName = $item->unit_name ?: ($item->product ? app(UnitConversionService::class)->purchaseUnitLabel($item->product) : 'unit');
 
             if ($item->product && $item->product->manage_stock) {
                 $inventory->apply([
@@ -665,10 +683,13 @@ class PurchaseController extends Controller
                     'branch_id' => $purchase->branch_id,
                     'product_id' => $item->product_id,
                     'type' => \App\Models\StockMovement::PURCHASE_RECEIPT,
-                    'quantity_in' => $qty,
-                    'unit_cost' => $item->unit_cost,
+                    'quantity_in' => $qtyBase,
+                    'unit_cost' => $costPerBase,
+                    'unit_name' => $unitName,
+                    'unit_factor' => $factor,
+                    'quantity_entered' => $qty,
                     'user_id' => auth()->id(),
-                    'notes' => 'Purchase ' . $purchase->number,
+                    'notes' => 'Purchase ' . $purchase->number . ' · ' . $qty . ' ' . $unitName,
                     'reference_type' => PurchaseOrder::class,
                     'reference_id' => $purchase->id,
                     'reference_number' => $purchase->number,
@@ -694,8 +715,8 @@ class PurchaseController extends Controller
                     'retail_price' => $item->selling_price,
                     'wholesale_price' => $item->product->wholesale_price ?? 0,
                     'promo_price' => $item->product->promo_price ?? 0,
-                    'stocked_qty' => $qty,
-                    'balance_qty' => $qty,
+                    'stocked_qty' => $qtyBase,
+                    'balance_qty' => $qtyBase,
                     'is_active' => true,
                 ]);
             } else {
@@ -747,6 +768,7 @@ class PurchaseController extends Controller
                     'discount_percent' => (float) $item->discount_percent,
                     'quantity' => (float) $item->quantity,
                     'stock' => $product ? $product->quantityAtBranch($this->currentBranchId()) : 0,
+                    'purchase_unit' => $product ? app(\App\Services\UnitConversionService::class)->purchaseUnitLabel($product) : '',
                     'expiry' => optional($item->expiry_date)->format('Y-m-d'),
                 ];
             }
@@ -786,7 +808,7 @@ class PurchaseController extends Controller
             $taxTotal += $taxAmt;
             $discountTotal += $discountAmt;
             $product = Product::query()->findOrFail($line['product_id']);
-            $lines[] = [
+            $lines[] = $this->withPurchaseConversion([
                 'product' => $product,
                 'quantity' => $qty,
                 'unit_cost' => $cost,
@@ -797,7 +819,7 @@ class PurchaseController extends Controller
                 'discount_amount' => $discountAmt,
                 'line_total' => $lineTotal,
                 'expiry_date' => $line['expiry_date'] ?? null,
-            ];
+            ]);
         }
 
         $expenses = collect($data['expenses'] ?? [])
@@ -813,5 +835,19 @@ class PurchaseController extends Controller
         $total = round($subtotal + $expenseAmount + $roundOff, 2);
 
         return compact('lines', 'subtotal', 'taxTotal', 'discountTotal', 'expenses', 'expenseAmount', 'roundOff', 'total');
+    }
+
+    private function withPurchaseConversion(array $line): array
+    {
+        $conversion = app(UnitConversionService::class);
+        /** @var \App\Models\Product $product */
+        $product = $line['product'];
+        $factor = $conversion->purchaseFactor($product);
+        $line['unit_name'] = $conversion->purchaseUnitLabel($product);
+        $line['unit_factor'] = $factor;
+        $line['quantity_base'] = $conversion->toBase($line['quantity'], $factor);
+        $line['cost_per_base'] = $factor > 0 ? round((float) $line['unit_cost'] / $factor, 6) : (float) $line['unit_cost'];
+
+        return $line;
     }
 }

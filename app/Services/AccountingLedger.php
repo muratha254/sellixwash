@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CreditNote;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\JournalLine;
@@ -90,18 +91,34 @@ class AccountingLedger
     }
 
     /**
-     * @return array{income:array<int,array<string,mixed>>,expenses:array<int,array<string,mixed>>,income_total:float,expense_total:float,net:float}
+     * @return array{
+     *     income:array<int,array<string,mixed>>,
+     *     expenses:array<int,array<string,mixed>>,
+     *     cogs:array<int,array<string,mixed>>,
+     *     operating_expenses:array<int,array<string,mixed>>,
+     *     income_total:float,
+     *     cogs_total:float,
+     *     gross_profit:float,
+     *     operating_total:float,
+     *     expense_total:float,
+     *     net:float
+     * }
      */
     public function profitAndLoss(string $from, string $to): array
     {
         $income = [];
-        $expenses = [];
+        $hasSalesRevenue = false;
 
         foreach ($this->accountsWithType(['Income/Revenue']) as $account) {
             $period = $this->accountPeriod($account, $from, $to);
             $amount = round($period['credit'] - $period['debit'], 2);
             if ($account->name === 'Sales Revenue') {
-                $amount += $this->salesTotal($from, $to);
+                $hasSalesRevenue = true;
+                // Journals already contain finalized sale revenue (net of VAT per posting).
+                // Do not add sales-table totals on top — that double-counted revenue (e.g. 86.21 + 100 = 186.21).
+                if (abs($amount) < 0.0001) {
+                    $amount = $this->documentSalesNet($from, $to);
+                }
             }
             if (abs($amount) < 0.0001) {
                 continue;
@@ -109,57 +126,83 @@ class AccountingLedger
             $income[] = ['name' => $account->name, 'amount' => $amount];
         }
 
-        $sales = $this->salesTotal($from, $to);
-        if ($sales && ! collect($income)->contains(fn ($row) => $row['name'] === 'Sales Revenue')) {
-            $income[] = ['name' => 'Sales Revenue', 'amount' => $sales];
+        if (! $hasSalesRevenue || ! collect($income)->contains(function ($row) {
+            return ($row['name'] ?? '') === 'Sales Revenue';
+        })) {
+            $sales = $this->documentSalesNet($from, $to);
+            if ($sales) {
+                $income[] = ['name' => 'Sales Revenue', 'amount' => $sales];
+            }
         }
 
+        $cogs = [];
+        $operating = [];
+        $hasOperating = false;
         foreach ($this->accountsWithType(['EXPENSES']) as $account) {
             $period = $this->accountPeriod($account, $from, $to);
             $amount = round($period['debit'] - $period['credit'], 2);
             if (abs($amount) < 0.0001) {
                 continue;
             }
-            $expenses[] = ['name' => $account->name, 'amount' => $amount];
+            $row = ['name' => $account->name, 'amount' => $amount];
+            if ($account->name === 'Cost Of Goods Sold') {
+                $cogs[] = $row;
+            } else {
+                if ($account->name === 'Operating Expenses') {
+                    $hasOperating = true;
+                }
+                $operating[] = $row;
+            }
         }
 
         $recorded = $this->expenseTotal($from, $to);
-        if ($recorded) {
-            $expenses[] = ['name' => 'Recorded Expenses', 'amount' => $recorded];
+        if ($recorded && ! $hasOperating) {
+            $operating[] = ['name' => 'Recorded Expenses', 'amount' => $recorded];
         }
 
         $incomeTotal = round(collect($income)->sum('amount'), 2);
-        $expenseTotal = round(collect($expenses)->sum('amount'), 2);
+        $cogsTotal = round(collect($cogs)->sum('amount'), 2);
+        $operatingTotal = round(collect($operating)->sum('amount'), 2);
+        $expenseTotal = round($cogsTotal + $operatingTotal, 2);
+        $gross = round($incomeTotal - $cogsTotal, 2);
 
         return [
             'income' => $income,
-            'expenses' => $expenses,
+            'cogs' => $cogs,
+            'operating_expenses' => $operating,
+            'expenses' => array_merge($cogs, $operating),
             'income_total' => $incomeTotal,
+            'cogs_total' => $cogsTotal,
+            'gross_profit' => $gross,
+            'operating_total' => $operatingTotal,
             'expense_total' => $expenseTotal,
-            'net' => round($incomeTotal - $expenseTotal, 2),
+            'net' => round($gross - $operatingTotal, 2),
         ];
     }
 
     /**
-     * @return array{assets:array<int,array<string,mixed>>,liabilities:array<int,array<string,mixed>>,equity:array<int,array<string,mixed>>,asset_total:float,liability_total:float,equity_total:float}
+     * @return array{assets:array<int,array<string,mixed>>,liabilities:array<int,array<string,mixed>>,equity:array<int,array<string,mixed>>,asset_total:float,liability_total:float,equity_total:float,from:string,to:string,as_of:string}
      */
-    public function balanceSheet(string $asOf): array
+    public function balanceSheet(string $from, string $to): array
     {
-        $assets = $this->groupBalances(['ASSETS'], $asOf);
-        $liabilities = $this->groupBalances(['LIABILITIES'], $asOf);
-        $equity = $this->groupBalances(['Equity Capital'], $asOf);
-
-        $pl = $this->profitAndLoss('2000-01-01', $asOf);
-        if (abs($pl['net']) >= 0.0001 && ! collect($equity)->contains(fn ($row) => $row['name'] === 'Retained Earnings')) {
-            $equity[] = ['name' => 'Retained Earnings', 'amount' => $pl['net']];
-        } else {
-            foreach ($equity as &$row) {
-                if ($row['name'] === 'Retained Earnings') {
-                    $row['amount'] = round($row['amount'] + $pl['net'], 2);
-                }
-            }
-            unset($row);
+        if ($from > $to) {
+            $swap = $from;
+            $from = $to;
+            $to = $swap;
         }
+
+        $assets = $this->groupBalances(['ASSETS'], $to);
+        $liabilities = $this->groupBalances(['LIABILITIES'], $to);
+        $equity = $this->groupBalances(['Equity Capital'], $to);
+
+        $priorEnd = \Illuminate\Support\Carbon::parse($from)->subDay()->toDateString();
+        $priorProfit = $from > '2000-01-01'
+            ? (float) $this->profitAndLoss('2000-01-01', $priorEnd)['net']
+            : 0.0;
+        $periodProfit = (float) $this->profitAndLoss($from, $to)['net'];
+
+        $this->addEquityLine($equity, 'Retained Earnings', $priorProfit);
+        $this->addEquityLine($equity, 'Profit for the period', $periodProfit);
 
         $assetTotal = round(collect($assets)->sum('amount'), 2);
         $liabilityTotal = round(collect($liabilities)->sum('amount'), 2);
@@ -172,8 +215,30 @@ class AccountingLedger
             'asset_total' => $assetTotal,
             'liability_total' => $liabilityTotal,
             'equity_total' => $equityTotal,
-            'as_of' => $asOf,
+            'from' => $from,
+            'to' => $to,
+            'as_of' => $to,
+            'period_profit' => round($periodProfit, 2),
         ];
+    }
+
+    /**
+     * @param array<int, array{name:string,amount:float}> $equity
+     */
+    private function addEquityLine(array &$equity, string $name, float $amount): void
+    {
+        if (abs($amount) < 0.0001) {
+            return;
+        }
+        foreach ($equity as &$row) {
+            if (($row['name'] ?? '') === $name) {
+                $row['amount'] = round((float) $row['amount'] + $amount, 2);
+
+                return;
+            }
+        }
+        unset($row);
+        $equity[] = ['name' => $name, 'amount' => round($amount, 2)];
     }
 
     public function trialBalance(string $asOf): Collection
@@ -283,6 +348,18 @@ class AccountingLedger
             ->whereDate('sale_date', '>=', $from)
             ->whereDate('sale_date', '<=', $to)
             ->sum('total'), 2);
+    }
+
+    private function documentSalesNet(string $from, string $to): float
+    {
+        $sales = $this->salesTotal($from, $to);
+        $credits = round((float) CreditNote::query()
+            ->whereIn('status', [CreditNote::STATUS_POSTED, CreditNote::STATUS_COMPLETED])
+            ->whereDate('credit_date', '>=', $from)
+            ->whereDate('credit_date', '<=', $to)
+            ->sum('total'), 2);
+
+        return round(max(0, $sales - $credits), 2);
     }
 
     private function expenseTotal(string $from, string $to): float

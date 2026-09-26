@@ -31,8 +31,16 @@ class PwaInstallabilityTest extends TestCase
         $this->get(route('pwa.sw'))
             ->assertOk()
             ->assertHeader('Service-Worker-Allowed')
-            ->assertSee('sellix-app-cache-v2', false)
+            ->assertSee('sellix-app-cache-v4', false)
+            ->assertSee('SKIP_WAITING', false)
             ->assertDontSee('password', false);
+    }
+
+    public function test_pwa_version_endpoint_is_public(): void
+    {
+        $this->get(route('pwa.version'))
+            ->assertOk()
+            ->assertJsonStructure(['version']);
     }
 
     public function test_login_page_links_manifest_and_icons(): void
@@ -41,7 +49,8 @@ class PwaInstallabilityTest extends TestCase
             ->assertOk()
             ->assertSee('rel="manifest"', false)
             ->assertSee('apple-touch-icon', false)
-            ->assertSee('Install App', false);
+            ->assertSee('There are new updates', false)
+            ->assertSee('Update now', false);
     }
 
     public function test_pwa_icons_exist(): void

@@ -90,7 +90,7 @@
             <div class="row">
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label class="sx-req">Unit Of Measure*</label>
+                        <label class="sx-req">Stock / Base Unit*</label>
                         <div class="input-group">
                             <select name="unit_id" id="unit_id" class="form-control" required>
                                 <option value="">-Select-</option>
@@ -209,8 +209,8 @@
             <div class="row">
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label class="sx-req">Sales/Retail Price*</label>
-                        <input type="number" step="0.01" min="0" name="selling_price" id="selling_price" class="form-control" placeholder="Sales Price" value="{{ old('selling_price', $isEdit ? $product->selling_price : '') }}" required>
+                        <label class="sx-req">Selling Price (pack / purchase unit)*</label>
+                        <input type="number" step="0.01" min="0" name="selling_price" id="selling_price" class="form-control" placeholder="e.g. 4500 per Bag" value="{{ old('selling_price', $isEdit ? $product->selling_price : '') }}" required>
                     </div>
                 </div>
                 <div class="col-md-3">
@@ -247,6 +247,124 @@
                     </div>
                 </div>
             </div>
+
+            <div class="sx-register-bar" style="margin-top:12px;">Unit &amp; Packaging</div>
+            <div class="row" style="padding-top:12px;">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Purchase Unit</label>
+                        <div class="input-group">
+                            <select name="purchase_unit_id" id="purchase_unit_id" class="form-control">
+                                <option value="">Same as stock unit</option>
+                                @foreach($units as $unit)
+                                    <option value="{{ $unit->id }}" @if(old('purchase_unit_id', $product->purchase_unit_id) == $unit->id) selected @endif>{{ $unit->name }} ({{ $unit->short_name }})</option>
+                                @endforeach
+                            </select>
+                            @if(auth()->user()->hasPermission('units.manage'))
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn btn-info sx-plus-btn" data-quick="purchase_unit" title="Add purchase unit"><i class="fa fa-plus"></i></button>
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Purchase conversion</label>
+                        <div class="input-group">
+                            <span class="input-group-addon">1 =</span>
+                            <input type="number" step="0.000001" min="0.000001" name="purchase_to_base" id="purchase_to_base" class="form-control" value="{{ old('purchase_to_base', $product->purchase_to_base ?? 1) }}">
+                            <span class="input-group-addon" id="sx-base-unit-label">base</span>
+                        </div>
+                        <p class="help-block" style="margin:4px 0 0;">Example: 1 Bag = 90 KG. POS then sells any KG quantity.</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Pricing Mode</label>
+                        <select name="unit_pricing_mode" id="unit_pricing_mode" class="form-control">
+                            <option value="automatic" @if(old('unit_pricing_mode', $product->unit_pricing_mode ?? 'automatic') === 'automatic') selected @endif>Automatic conversion</option>
+                            <option value="manual" @if(old('unit_pricing_mode', $product->unit_pricing_mode ?? 'automatic') === 'manual') selected @endif>Manual extra unit prices</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Opening stock unit</label>
+                        <select name="opening_stock_unit" class="form-control">
+                            <option value="base" @if(old('opening_stock_unit', 'base') === 'base') selected @endif>Stock / base unit</option>
+                            <option value="purchase" @if(old('opening_stock_unit') === 'purchase') selected @endif>Purchase unit</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Calculated price / base unit</label>
+                        <input type="text" id="sx-calc-base-price" class="form-control" readonly tabindex="-1" value="">
+                        <p class="help-block" style="margin:4px 0 0;">Selling price ÷ conversion (e.g. 4500 ÷ 90 = 50)</p>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Override base-unit price</label>
+                        <input type="number" step="0.0001" min="0" name="base_selling_price" id="base_selling_price" class="form-control" placeholder="Leave blank to auto" value="{{ old('base_selling_price', $product->base_selling_price) }}">
+                        <p class="help-block" style="margin:4px 0 0;">Optional. Set only if KG should not follow bag price.</p>
+                    </div>
+                </div>
+            </div>
+            <p class="help-block">Cashiers pick Bag or KG and type any quantity. You do not need 1 KG, 2 KG, 5 KG rows.</p>
+            <details @if($product->exists && $product->sellingUnits()->exists()) open @endif>
+                <summary style="cursor:pointer;font-weight:600;margin-bottom:8px;">Optional extra selling units / barcodes</summary>
+            <div class="table-responsive">
+                <table class="table table-bordered table-condensed" id="sx-selling-units">
+                    <thead>
+                        <tr>
+                            <th>Unit</th>
+                            <th>Equals (base qty)</th>
+                            <th>Selling price</th>
+                            <th>Barcode</th>
+                            <th>Default</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @php
+                            $unitRows = old('selling_units');
+                            if (! is_array($unitRows)) {
+                                $unitRows = $product->exists
+                                    ? $product->sellingUnits()->get()->map(function ($u) {
+                                        return [
+                                            'id' => $u->id,
+                                            'name' => $u->name,
+                                            'factor_to_base' => $u->factor_to_base,
+                                            'selling_price' => $u->selling_price,
+                                            'barcode' => $u->barcode,
+                                            'is_default' => $u->is_default ? '1' : '',
+                                        ];
+                                    })->all()
+                                    : [];
+                            }
+                        @endphp
+                        @foreach($unitRows as $i => $row)
+                            <tr>
+                                <td>
+                                    <input type="hidden" name="selling_units[{{ $i }}][id]" value="{{ $row['id'] ?? '' }}">
+                                    <input type="text" name="selling_units[{{ $i }}][name]" class="form-control" value="{{ $row['name'] ?? '' }}" placeholder="e.g. ½ KG">
+                                </td>
+                                <td><input type="number" step="0.000001" min="0.000001" name="selling_units[{{ $i }}][factor_to_base]" class="form-control" value="{{ $row['factor_to_base'] ?? 1 }}"></td>
+                                <td><input type="number" step="0.01" min="0" name="selling_units[{{ $i }}][selling_price]" class="form-control sx-unit-price" value="{{ $row['selling_price'] ?? 0 }}"></td>
+                                <td><input type="text" name="selling_units[{{ $i }}][barcode]" class="form-control" value="{{ $row['barcode'] ?? '' }}"></td>
+                                <td class="text-center"><input type="checkbox" name="selling_units[{{ $i }}][is_default]" value="1" @if(!empty($row['is_default'])) checked @endif></td>
+                                <td><button type="button" class="btn btn-danger btn-xs sx-remove-unit">&times;</button></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <button type="button" class="btn btn-info btn-sm" id="sx-add-selling-unit"><i class="fa fa-plus"></i> Add extra unit / barcode</button>
+            </div>
+            </details>
 
             <div class="sx-form-actions">
                 <button type="submit" class="btn btn-success">Save</button>
@@ -322,9 +440,10 @@
     }
 
     var endpoints = {
-        brand: { url: @json(route('brands.store')), select: 'brand_id', title: 'Add Brand' },
-        category: { url: @json(route('categories.store')), select: 'category_id', title: 'Add Category' },
-        unit: { url: @json(route('units.store')), select: 'unit_id', title: 'Add Unit' }
+        brand: { url: @json(route('brands.store')), select: 'brand_id', extra: [], title: 'Add Brand' },
+        category: { url: @json(route('categories.store')), select: 'category_id', extra: [], title: 'Add Category' },
+        unit: { url: @json(route('units.store')), select: 'unit_id', extra: ['purchase_unit_id'], title: 'Add Unit' },
+        purchase_unit: { url: @json(route('units.store')), select: 'purchase_unit_id', extra: ['unit_id'], title: 'Add Purchase Unit' }
     };
     var currentType = null;
     var token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
@@ -335,7 +454,7 @@
             document.getElementById('sx-quick-title').textContent = endpoints[currentType].title;
             document.getElementById('sx-quick-name').value = '';
             document.getElementById('sx-quick-short').value = '';
-            document.getElementById('sx-quick-short-wrap').style.display = currentType === 'unit' ? 'block' : 'none';
+            document.getElementById('sx-quick-short-wrap').style.display = (currentType === 'unit' || currentType === 'purchase_unit') ? 'block' : 'none';
             $('#sx-quick-modal').modal('show');
             setTimeout(function () { document.getElementById('sx-quick-name').focus(); }, 300);
         });
@@ -346,7 +465,7 @@
         var name = document.getElementById('sx-quick-name').value.trim();
         if (!name) return;
         var payload = { name: name };
-        if (currentType === 'unit') {
+        if (currentType === 'unit' || currentType === 'purchase_unit') {
             payload.short_name = document.getElementById('sx-quick-short').value.trim() || name.substring(0, 3);
         }
         fetch(endpoints[currentType].url, {
@@ -363,17 +482,79 @@
                 return data;
             });
         }).then(function (data) {
-            var select = document.getElementById(endpoints[currentType].select);
-            var option = document.createElement('option');
-            option.value = data.id;
-            option.textContent = data.label || data.name;
-            option.selected = true;
-            select.appendChild(option);
+            function addOption(selectId, selected) {
+                var select = document.getElementById(selectId);
+                if (!select) return;
+                if (select.querySelector('option[value="' + data.id + '"]')) {
+                    if (selected) select.value = String(data.id);
+                    return;
+                }
+                var option = document.createElement('option');
+                option.value = data.id;
+                option.textContent = data.label || data.name;
+                option.selected = !!selected;
+                select.appendChild(option);
+            }
+            var cfg = endpoints[currentType];
+            addOption(cfg.select, true);
+            (cfg.extra || []).forEach(function (id) { addOption(id, false); });
+            if (typeof refreshBaseLabel === 'function') refreshBaseLabel();
             $('#sx-quick-modal').modal('hide');
         }).catch(function () {
             alert('Could not save. Check the name and try again.');
         });
     });
+
+    function refreshBaseLabel() {
+        var sel = document.getElementById('unit_id');
+        var label = document.getElementById('sx-base-unit-label');
+        if (!sel || !label) return;
+        var opt = sel.options[sel.selectedIndex];
+        label.textContent = opt && opt.text ? opt.text.split('(')[0].trim() : 'base';
+    }
+    var unitSelect = document.getElementById('unit_id');
+    if (unitSelect) {
+        unitSelect.addEventListener('change', refreshBaseLabel);
+        refreshBaseLabel();
+    }
+    var unitIndex = document.querySelectorAll('#sx-selling-units tbody tr').length;
+    var addBtn = document.getElementById('sx-add-selling-unit');
+    if (addBtn) {
+        addBtn.addEventListener('click', function () {
+            var i = unitIndex++;
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td><input type="hidden" name="selling_units[' + i + '][id]" value="">' +
+                '<input type="text" name="selling_units[' + i + '][name]" class="form-control" placeholder="e.g. 5 KG"></td>' +
+                '<td><input type="number" step="0.000001" min="0.000001" name="selling_units[' + i + '][factor_to_base]" class="form-control" value="1"></td>' +
+                '<td><input type="number" step="0.01" min="0" name="selling_units[' + i + '][selling_price]" class="form-control sx-unit-price" value="0"></td>' +
+                '<td><input type="text" name="selling_units[' + i + '][barcode]" class="form-control"></td>' +
+                '<td class="text-center"><input type="checkbox" name="selling_units[' + i + '][is_default]" value="1"></td>' +
+                '<td><button type="button" class="btn btn-danger btn-xs sx-remove-unit">&times;</button></td>';
+            document.querySelector('#sx-selling-units tbody').appendChild(tr);
+        });
+    }
+    document.addEventListener('click', function (e) {
+        if (e.target.classList.contains('sx-remove-unit')) {
+            e.target.closest('tr').remove();
+        }
+    });
+    function refreshCalcBasePrice() {
+        var out = document.getElementById('sx-calc-base-price');
+        if (!out) return;
+        var pack = parseFloat(document.getElementById('selling_price') && document.getElementById('selling_price').value) || 0;
+        var factor = parseFloat(document.getElementById('purchase_to_base') && document.getElementById('purchase_to_base').value) || 1;
+        var override = parseFloat(document.getElementById('base_selling_price') && document.getElementById('base_selling_price').value) || 0;
+        var price = override > 0 ? override : (factor > 0 ? pack / factor : pack);
+        var label = (document.getElementById('sx-base-unit-label') || {}).textContent || 'base';
+        out.value = (Math.round(price * 10000) / 10000) + ' / ' + label;
+    }
+    ['selling_price', 'purchase_to_base', 'base_selling_price'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', refreshCalcBasePrice);
+    });
+    var unitSel = document.getElementById('unit_id');
+    if (unitSel) unitSel.addEventListener('change', refreshCalcBasePrice);
+    refreshCalcBasePrice();
 })();
 </script>
 @endpush

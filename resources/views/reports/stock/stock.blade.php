@@ -96,6 +96,7 @@
                         <th class="text-right">Purchase Price</th>
                         <th class="text-right">Sales Price</th>
                         <th class="text-right">Stock</th>
+                        <th>Equivalent</th>
                         <th class="text-right">Reorder</th>
                         <th class="text-right">Value</th>
                     </tr>
@@ -111,6 +112,7 @@
                             <td class="text-right">{{ number_format($row['purchase_price'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['selling_price'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['stock'], 2) }}</td>
+                            <td>{{ $row['stock_display'] ?? '' }}</td>
                             <td class="text-right">{{ number_format($row['reorder'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['value'], 2) }}</td>
                         </tr>

@@ -845,6 +845,23 @@ body.sellix-app {
     height: 34px;
 }
 
+.sx-sales-filters .sx-date-input {
+    flex: 0 0 150px;
+    max-width: 170px;
+}
+
+.sx-sales-filters .sx-date-label {
+    margin: 0;
+    font-weight: 600;
+    color: #445;
+    white-space: nowrap;
+}
+
+.sx-sales-filters .btn {
+    flex: 0 0 auto;
+    height: 34px;
+}
+
 .sx-dt-row #sl-search {
     margin-left: auto;
 }
@@ -883,6 +900,38 @@ body.sellix-app {
 
 .sx-toolbar-actions .btn {
     font-weight: 600;
+}
+
+.sx-sales-totals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin-right: 12px;
+    font-size: 13px;
+    color: #445;
+}
+
+.sx-sales-totals strong {
+    color: #1a1a1a;
+}
+
+.sx-sales-total-main {
+    background: #c9a027;
+    color: #1c252b;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-weight: 600;
+}
+
+.sx-sales-total-main strong {
+    color: #1c252b;
+    margin-left: 4px;
+}
+
+#sl-table tfoot th {
+    background: #f7f1de;
+    font-weight: 700;
 }
 
 .sx-btn-gold {
@@ -1217,6 +1266,14 @@ table.dataTable thead .sorting_desc {
 .sx-action-menu .sx-delete-item,
 .sx-action-menu .sx-delete-item .fa {
     color: #dd4b39;
+}
+
+.sx-item-name-link {
+    color: #3c8dbc;
+    font-weight: 600;
+}
+.sx-item-name-link:hover {
+    text-decoration: underline;
 }
 
 .sx-profile-card {
@@ -2958,6 +3015,45 @@ body.pos-body {
     font-size: 12px;
     text-transform: uppercase;
     line-height: 1.25;
+}
+
+.pos-unit-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+    justify-content: center;
+}
+.pos-unit-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    background: #1f4b73;
+    color: #fff;
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.pos-unit-chip em {
+    font-style: normal;
+    font-weight: 700;
+    font-size: 10px;
+}
+.pos-unit-tag {
+    display: inline-block;
+    background: #c9a027;
+    color: #fff;
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-size: 10px;
+    margin-left: 4px;
+    text-transform: none;
+}
+.pos-search-item .pos-unit-chips {
+    margin-top: 4px;
+    justify-content: flex-start;
 }
 
 .pos-nav {

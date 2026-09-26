@@ -1,4 +1,5 @@
-const CACHE_NAME = 'sellix-app-cache-v2';
+const APP_VERSION = '__APP_VERSION__';
+const CACHE_NAME = 'sellix-app-cache-v4';
 
 const PRECACHE_URLS = [
   './offline.html',
@@ -11,7 +12,7 @@ const STATIC_EXT = /\.(?:css|js|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|eot)$/i;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   );
 });
 
@@ -48,8 +49,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Let the browser load HTML itself so page changes do not flash a blank white screen
+  // while the service worker waits on the network.
   if (isNavigation(request)) {
-    event.respondWith(networkOnlyWithOffline(request));
     return;
   }
 

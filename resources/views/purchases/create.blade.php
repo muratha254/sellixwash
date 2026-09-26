@@ -337,7 +337,7 @@
         var row = $(
             '<tr>' +
                 '<td><input type="hidden" name="items[' + i + '][product_id]" value="' + item.id + '">' +
-                    '<input type="text" class="form-control" value="' + escapeHtml(item.name) + '" readonly></td>' +
+                    '<input type="text" class="form-control" value="' + escapeHtml(item.name) + (item.purchase_unit ? ' (' + item.purchase_unit + ')' : '') + '" readonly></td>' +
                 '<td><input type="number" step="0.01" min="0.01" name="items[' + i + '][quantity]" class="form-control sx-po-qty" value="' + qty + '" required></td>' +
                 '<td><input type="number" step="0.01" min="0" name="items[' + i + '][unit_cost]" class="form-control sx-po-cost" value="' + money(item.purchase_price) + '" required></td>' +
                 '<td><input type="number" step="0.01" min="0" name="items[' + i + '][tax_rate]" class="form-control sx-po-tax" value="' + money(item.tax_rate) + '"></td>' +

@@ -112,7 +112,7 @@
                     @endphp
                     <tr>
                         <td>{{ $loop->iteration }}</td>
-                        <td>{{ $item->name }}</td>
+                        <td>{{ $item->displayName() }}</td>
                         <td>{{ $money($unitExc) }}</td>
                         <td>{{ $qty($quantity) }}</td>
                         <td>{{ $money($net) }}</td>

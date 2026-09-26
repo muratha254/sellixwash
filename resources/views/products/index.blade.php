@@ -47,7 +47,7 @@
                     <li><a href="{{ route('brands.index') }}">Brands List</a></li>
                 @endif
                 @if(auth()->user()->hasPermission('units.view'))
-                    <li><a href="{{ route('units.index') }}">Unit List (UOM)</a></li>
+                    <li><a href="{{ route('units.index') }}">Units (Stock & Purchase)</a></li>
                 @endif
                 @if(auth()->user()->hasPermission('inventory.view'))
                     <li><a href="{{ route('stock.manager') }}">Stock Manager</a></li>
@@ -90,6 +90,8 @@
                         <th>Category</th>
                         <th>Unit</th>
                         <th>Stock</th>
+                        <th>Sold</th>
+                        <th>Remaining</th>
                         <th>Reorder</th>
                         <th>Tax</th>
                         <th>Order Item <i class="fa fa-info-circle" title="Items marked for supplier ordering"></i></th>
@@ -102,17 +104,31 @@
                         @php
                             $reorder = (float) $product->reorder_level;
                             $reorderDisplay = fmod($reorder, 1.0) === 0.0 ? (int) $reorder : $reorder;
-                            $stockQty = (float) ($stockByProduct[$product->id] ?? 0);
-                            $stockDisplay = fmod($stockQty, 1.0) === 0.0 ? (int) $stockQty : $stockQty;
+                            $remainingQty = (float) ($stockByProduct[$product->id] ?? 0);
+                            $soldQty = (float) ($soldByProduct[$product->id] ?? 0);
+                            $stockQty = $remainingQty + $soldQty;
+                            $stockDisplay = isset($conversion)
+                                ? $conversion->stockDisplay($product, $stockQty)
+                                : (fmod($stockQty, 1.0) === 0.0 ? (int) $stockQty : $stockQty);
+                            $soldDisplay = isset($conversion)
+                                ? $conversion->stockDisplay($product, $soldQty)
+                                : (fmod($soldQty, 1.0) === 0.0 ? (int) $soldQty : $soldQty);
+                            $remainingDisplay = isset($conversion)
+                                ? $conversion->stockDisplay($product, $remainingQty)
+                                : (fmod($remainingQty, 1.0) === 0.0 ? (int) $remainingQty : $remainingQty);
                         @endphp
                         <tr>
                             <td class="sx-check-col"><input type="checkbox" class="item-row-check" value="{{ $product->id }}"></td>
                             <td data-order="{{ $product->id }}">{{ $product->item_code }}</td>
-                            <td>{{ $product->name }}</td>
+                            <td>
+                                <a href="{{ route('products.show', $product) }}" class="sx-item-name-link">{{ $product->name }}</a>
+                            </td>
                             <td>{{ optional($product->brand)->name }}</td>
                             <td>{{ optional($product->category)->name }}</td>
                             <td>{{ optional($product->unit)->short_name }}</td>
                             <td data-order="{{ $stockQty }}">{{ $product->manage_stock ? $stockDisplay : '—' }}</td>
+                            <td data-order="{{ $soldQty }}">{{ $product->manage_stock ? $soldDisplay : '—' }}</td>
+                            <td data-order="{{ $remainingQty }}">{{ $product->manage_stock ? $remainingDisplay : '—' }}</td>
                             <td data-order="{{ $reorder }}">{{ $reorderDisplay }}</td>
                             <td>{{ $product->taxLabel() }}</td>
                             <td><span class="label label-danger">No</span></td>
@@ -189,7 +205,7 @@
         order: [[1, 'desc']],
         autoWidth: false,
         columnDefs: [
-            { targets: [0, 11], orderable: false, searchable: false }
+            { targets: [0, 13], orderable: false, searchable: false }
         ],
         language: {
             lengthMenu: 'Show _MENU_ entries',

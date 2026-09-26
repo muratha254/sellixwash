@@ -17,6 +17,7 @@ use App\Services\SettingsService;
 use App\Services\AccountingPoster;
 use App\Services\LoyaltyService;
 use App\Services\AuditLogger;
+use App\Services\UnitConversionService;
 use App\Support\DiscountCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class PosController extends Controller
             ->get(['id', 'name']);
 
         $query = Product::query()
-            ->with('tax')
+            ->with(['tax', 'unit', 'purchaseUnit', 'sellingUnits'])
             ->availableAtBranch($branchId)
             ->where('is_active', true)
             ->where('for_sale', true)
@@ -103,21 +104,36 @@ class PosController extends Controller
 
         $branchId = $this->currentBranchId();
         $products = Product::query()
-            ->with('tax')
+            ->with(['tax', 'unit', 'purchaseUnit', 'sellingUnits'])
             ->availableAtBranch($branchId)
             ->where('is_active', true)
             ->where('for_sale', true)
             ->where(function ($query) use ($q) {
                 $query->where('name', 'like', '%' . $q . '%')
                     ->orWhere('sku', 'like', '%' . $q . '%')
-                    ->orWhere('barcode', $q);
+                    ->orWhere('barcode', $q)
+                    ->orWhereHas('sellingUnits', function ($units) use ($q) {
+                        $units->where('barcode', $q);
+                    });
             })
             ->orderBy('name')
             ->limit(15)
             ->get();
 
-        return response()->json($products->map(function (Product $product) use ($branchId) {
-            return $this->productPayload($product, $branchId);
+        $hit = app(UnitConversionService::class)->findByBarcode(auth()->user()->company_id, $q);
+
+        return response()->json($products->map(function (Product $product) use ($branchId, $hit) {
+            $payload = $this->productPayload($product, $branchId);
+            if ($hit && (int) $hit['product_id'] === (int) $product->id) {
+                if (! empty($hit['product_unit_id'])) {
+                    $payload['scan_unit_id'] = (int) $hit['product_unit_id'];
+                }
+                if (! empty($hit['sell_as'])) {
+                    $payload['scan_sell_as'] = $hit['sell_as'];
+                }
+            }
+
+            return $payload;
         })->values());
     }
 
@@ -178,7 +194,7 @@ class PosController extends Controller
         $this->authorizePermission('pos.view');
         abort_unless($sale->status === Sale::STATUS_HELD, 404);
 
-        $sale->load('items.product.tax');
+        $sale->load(['items.product.tax', 'items.product.unit', 'items.product.purchaseUnit']);
         $branchId = $this->currentBranchId();
 
         return response()->json([
@@ -201,6 +217,20 @@ class PosController extends Controller
                         'cost' => (float) $item->cost_price,
                     ];
                 $payload['qty_sold'] = (float) $item->quantity;
+                $payload['unit_id'] = $item->product_unit_id;
+                $payload['unit_name'] = $item->unit_name;
+                $payload['sell_as'] = $item->product_unit_id
+                    ? ('extra:' . $item->product_unit_id)
+                    : (((float) ($item->unit_factor ?: 1) == 1.0) ? 'base' : 'purchase');
+                $payload['selling_price'] = (float) $item->unit_price;
+                $payload['price'] = (float) $item->quantity > 0
+                    ? round((float) $item->line_total / (float) $item->quantity, 2)
+                    : (float) $item->unit_price;
+                $payload['tax_rate'] = (float) $item->tax_rate;
+                $payload['tax_amount'] = (float) $item->quantity > 0
+                    ? round((float) $item->tax_amount / (float) $item->quantity, 4)
+                    : (float) $item->tax_amount;
+                $payload['apply_tax'] = (float) $item->tax_amount > 0 || (float) $item->tax_rate > 0;
 
                 return $payload;
             })->values(),
@@ -377,8 +407,24 @@ class PosController extends Controller
             'discount_amount' => 'nullable|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_unit_id' => 'nullable|integer',
+            'items.*.sell_as' => 'nullable|string|max:32',
             'items.*.quantity' => 'required|numeric|min:0.0001',
+            'items.*.apply_tax' => 'nullable',
         ]);
+    }
+
+    private function itemAppliesTax(array $row): bool
+    {
+        if (! array_key_exists('apply_tax', $row) || $row['apply_tax'] === null || $row['apply_tax'] === '') {
+            return true;
+        }
+        $value = $row['apply_tax'];
+        if ($value === false || $value === 0 || $value === '0' || $value === 'false' || $value === 'off') {
+            return false;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     private function writeSale(array $data, DocumentNumberService $numbers, string $status, float $payAmount, ?InventoryService $inventory): Sale
@@ -392,28 +438,72 @@ class PosController extends Controller
             $hold = Sale::query()->where('status', Sale::STATUS_HELD)->find($data['hold_id']);
         }
 
+        $conversion = app(UnitConversionService::class);
+        $settings = app(SettingsService::class);
+        $multiUnit = $settings->get($companyId, 'multi_unit_selling', 'Yes') !== 'No';
+
         $lines = [];
+        $neededBase = [];
         foreach ($data['items'] as $row) {
-            $product = Product::query()->with('tax')->findOrFail($row['product_id']);
+            $product = Product::query()->with(['tax', 'unit', 'purchaseUnit', 'sellingUnits'])->findOrFail($row['product_id']);
             abort_unless(
                 $product->isAvailableAtBranch($branchId),
                 403,
                 'Item is not available at the active branch.'
             );
-            $payload = $this->productPayload($product, $branchId);
+            $unitId = $multiUnit ? ($row['product_unit_id'] ?? null) : null;
+            $sellAs = $multiUnit ? ($row['sell_as'] ?? null) : 'base';
+            $unit = $conversion->resolveSellingUnit($product, $unitId, $sellAs);
+            $payload = $this->productPayload($product, $branchId, $unit);
             $qty = (float) $row['quantity'];
-            $lineTax = round($payload['tax_amount'] * $qty, 2);
-            $lineTotal = round($payload['price'] * $qty, 2);
+            $qtyBase = $conversion->toBase($qty, $unit['factor']);
+            $unitPrice = (float) $unit['selling_price'];
+            $rate = (float) $payload['tax_rate'];
+            $inclusive = (bool) $payload['tax_inclusive'];
+            $applyTax = $this->itemAppliesTax($row);
+            $displayPrice = (float) $payload['price'];
+            if (! $applyTax) {
+                $rate = 0.0;
+            }
+            $lineTax = ($applyTax && $rate > 0)
+                ? ($inclusive ? round($unitPrice * $qty * $rate / (100 + $rate), 2) : round($unitPrice * $qty * $rate / 100, 2))
+                : 0;
+            $lineTotal = round($displayPrice * $qty, 2);
+            $costEach = $conversion->costPerSellingUnit($product, $unit['factor']);
             $lines[] = [
                 'product' => $product,
                 'quantity' => $qty,
-                'unit_price' => $payload['selling_price'],
-                'display_price' => $payload['price'],
-                'cost_price' => $payload['cost'],
-                'tax_rate' => $payload['tax_rate'],
+                'quantity_base' => $qtyBase,
+                'unit_id' => $unit['id'],
+                'unit_name' => $unit['name'],
+                'unit_factor' => $unit['factor'],
+                'unit_price' => $unitPrice,
+                'display_price' => $displayPrice,
+                'cost_price' => $costEach,
+                'cost_per_base' => $conversion->costPerBase($product),
+                'tax_rate' => $rate,
                 'tax_amount' => $lineTax,
                 'line_total' => $lineTotal,
             ];
+            $neededBase[$product->id] = ($neededBase[$product->id] ?? 0) + $qtyBase;
+        }
+
+        if ($inventory && $status === Sale::STATUS_COMPLETED) {
+            foreach ($neededBase as $productId => $need) {
+                $match = collect($lines)->first(function ($line) use ($productId) {
+                    return $line['product']->id === $productId;
+                });
+                $product = $match['product'];
+                if (! $product->manage_stock || $product->allow_negative_stock) {
+                    continue;
+                }
+                $onHand = $inventory->quantityOnHand($companyId, $branchId, $productId);
+                if ($need - $onHand > 0.0000005) {
+                    throw NegativeStockException::available(
+                        $conversion->formatQty($onHand) . ' ' . $conversion->baseUnitLabel($product)
+                    );
+                }
+            }
         }
 
         $subtotal = round(collect($lines)->sum('line_total'), 2);
@@ -475,9 +565,13 @@ class PosController extends Controller
                 'company_id' => $companyId,
                 'sale_id' => $sale->id,
                 'product_id' => $line['product']->id,
+                'product_unit_id' => $line['unit_id'],
                 'name' => $line['product']->name,
                 'sku' => $line['product']->sku,
                 'quantity' => $line['quantity'],
+                'quantity_base' => $line['quantity_base'],
+                'unit_name' => $line['unit_name'],
+                'unit_factor' => $line['unit_factor'],
                 'unit_price' => $line['unit_price'],
                 'cost_price' => $line['cost_price'],
                 'tax_rate' => $line['tax_rate'],
@@ -491,10 +585,13 @@ class PosController extends Controller
                     'branch_id' => $branchId,
                     'product_id' => $line['product']->id,
                     'type' => StockMovement::POS_SALE,
-                    'quantity_out' => $line['quantity'],
-                    'unit_cost' => $line['cost_price'],
+                    'quantity_out' => $line['quantity_base'],
+                    'unit_cost' => $line['cost_per_base'],
+                    'unit_name' => $line['unit_name'],
+                    'unit_factor' => $line['unit_factor'],
+                    'quantity_entered' => $line['quantity'],
                     'user_id' => auth()->id(),
-                    'notes' => 'POS ' . $sale->number,
+                    'notes' => 'POS ' . $sale->number . ' · ' . $line['quantity'] . ' ' . $line['unit_name'],
                     'reference_type' => Sale::class,
                     'reference_id' => $sale->id,
                     'reference_number' => $sale->number,
@@ -509,13 +606,20 @@ class PosController extends Controller
     private function cartTotals(array $data): array
     {
         $branchId = $this->currentBranchId();
+        $conversion = app(UnitConversionService::class);
+        $multiUnit = app(SettingsService::class)->get(auth()->user()->company_id, 'multi_unit_selling', 'Yes') !== 'No';
         $subtotal = 0;
         foreach ($data['items'] as $row) {
-            $product = Product::query()->with('tax')->find($row['product_id']);
+            $product = Product::query()->with(['tax', 'unit', 'purchaseUnit', 'sellingUnits'])->find($row['product_id']);
             if (! $product) {
                 continue;
             }
-            $payload = $this->productPayload($product, $branchId);
+            $unit = $conversion->resolveSellingUnit(
+                $product,
+                $multiUnit ? ($row['product_unit_id'] ?? null) : null,
+                $multiUnit ? ($row['sell_as'] ?? null) : 'base'
+            );
+            $payload = $this->productPayload($product, $branchId, $unit);
             $subtotal += $payload['price'] * (float) $row['quantity'];
         }
         $discount = DiscountCalculator::money(
@@ -582,10 +686,31 @@ class PosController extends Controller
 
         return $normalized->values();
     }
-    private function productPayload(Product $product, ?int $branchId): array
+    private function productPayload(Product $product, ?int $branchId, ?array $selectedUnit = null): array
     {
+        $conversion = app(UnitConversionService::class);
+        $settings = app(SettingsService::class);
+        $companyId = (int) $product->company_id;
+        $multiUnit = $settings->get($companyId, 'multi_unit_selling', 'Yes') !== 'No';
+        $units = $multiUnit ? $conversion->sellingUnitPayloads($product) : [[
+            'id' => null,
+            'name' => optional($product->unit)->name ?: 'Unit',
+            'factor' => 1.0,
+            'selling_price' => (float) $product->selling_price,
+            'barcode' => $product->barcode,
+            'is_default' => true,
+        ]];
+        $unit = $selectedUnit ?: ($units[0] ?? $conversion->resolveSellingUnit($product, null));
+        if (! $selectedUnit) {
+            foreach ($units as $candidate) {
+                if (! empty($candidate['is_default'])) {
+                    $unit = $candidate;
+                    break;
+                }
+            }
+        }
         $rate = (float) optional($product->tax)->rate;
-        $selling = (float) $product->selling_price;
+        $selling = (float) $unit['selling_price'];
         $inclusive = (bool) $product->tax_inclusive;
         $price = $inclusive ? $selling : round($selling * (1 + $rate / 100), 2);
         $taxAmount = $rate > 0
@@ -595,6 +720,7 @@ class PosController extends Controller
         if ($branchId) {
             $stock = $product->quantityAtBranch($branchId);
         }
+        $displayMode = $settings->get($companyId, 'stock_display_mode', 'both');
 
         return [
             'id' => $product->id,
@@ -608,8 +734,17 @@ class PosController extends Controller
             'tax_amount' => $taxAmount,
             'tax_inclusive' => $inclusive,
             'qty' => $stock,
-            'cost' => (float) $product->purchase_price,
+            'qty_display' => $conversion->stockDisplay($product, $stock, $displayMode),
+            'cost' => $conversion->costPerSellingUnit($product, $unit['factor'] ?? 1),
             'image' => $product->image_path ? asset('storage/' . ltrim($product->image_path, '/')) : null,
+            'unit_id' => $unit['id'] ?? null,
+            'unit_name' => $unit['name'] ?? (optional($product->unit)->name ?: 'Unit'),
+            'unit_factor' => $unit['factor'] ?? 1,
+            'sell_as' => $unit['key'] ?? 'base',
+            'packaging' => $conversion->hasPackaging($product),
+            'price_per_base' => $conversion->pricePerBase($product),
+            'selling_units' => $units,
+            'multi_unit' => $multiUnit && count($units) > 1,
         ];
     }
 

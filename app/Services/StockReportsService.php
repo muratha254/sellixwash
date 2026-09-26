@@ -77,7 +77,9 @@ class StockReportsService
             ->orderBy('name')
             ->get()
             ->map(function (Product $product, int $i) use ($branchId) {
-                $stock = $this->productStock($product, $branchId);
+                    $conversion = app(\App\Services\UnitConversionService::class);
+                    $stock = $this->productStock($product, $branchId);
+                    $costBase = $conversion->costPerBase($product);
 
                 return [
                     'index' => $i + 1,
@@ -87,9 +89,10 @@ class StockReportsService
                     'brand' => optional($product->brand)->name ?: '-',
                     'purchase_price' => round((float) $product->purchase_price, 2),
                     'selling_price' => round((float) $product->selling_price, 2),
-                    'stock' => round($stock, 2),
+                    'stock' => round($stock, 4),
+                    'stock_display' => $conversion->stockDisplay($product, $stock),
                     'reorder' => round((float) $product->reorder_level, 2),
-                    'value' => round($stock * (float) $product->purchase_price, 2),
+                    'value' => round($stock * $costBase, 2),
                 ];
             })->values();
     }

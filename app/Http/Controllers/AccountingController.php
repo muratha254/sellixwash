@@ -625,13 +625,21 @@ class AccountingController extends Controller
         $this->authorizeAccounting();
         $this->catalog->ensure((int) auth()->user()->company_id);
 
-        $asOf = $request->input('as_of', now()->toDateString());
+        $from = $request->input('from', $request->input('as_of', now()->startOfMonth()->toDateString()));
+        $to = $request->input('to', $request->input('as_of', now()->toDateString()));
+        if ($from > $to) {
+            $swap = $from;
+            $from = $to;
+            $to = $swap;
+        }
         $generated = $request->boolean('show');
 
         return $this->page('accounting.balance-sheet', 'accounting.balance-sheet', [
-            'asOf' => $asOf,
+            'from' => $from,
+            'to' => $to,
+            'asOf' => $to,
             'generated' => $generated,
-            'report' => $generated ? $this->ledger->balanceSheet($asOf) : null,
+            'report' => $generated ? $this->ledger->balanceSheet($from, $to) : null,
         ]);
     }
 

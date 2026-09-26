@@ -99,18 +99,30 @@ class SaleInvoiceController extends Controller
                 foreach ($lines as $line) {
                     /** @var Product $product */
                     $product = $line['product'];
+                    $conversion = app(\App\Services\UnitConversionService::class);
+                    $unit = $conversion->resolveSellingUnit(
+                        $product->loadMissing(['unit', 'purchaseUnit', 'sellingUnits']),
+                        $line['product_unit_id'] ?? null,
+                        $line['sell_as'] ?? null
+                    );
+                    $qtyBase = $conversion->toBase($line['quantity'], $unit['factor']);
+                    $costEach = $conversion->costPerSellingUnit($product, $unit['factor']);
                     SaleItem::query()->create([
                         'company_id' => $companyId,
                         'sale_id' => $sale->id,
                         'product_id' => $product->id,
                         'product_variant_id' => 0,
+                        'product_unit_id' => $unit['id'],
                         'name' => $product->name,
                         'sku' => $product->sku,
                         'size' => $product->size,
                         'color' => $product->color,
                         'quantity' => $line['quantity'],
+                        'quantity_base' => $qtyBase,
+                        'unit_name' => $unit['name'],
+                        'unit_factor' => $unit['factor'],
                         'unit_price' => $line['unit_price'],
-                        'cost_price' => $product->purchase_price ?? 0,
+                        'cost_price' => $costEach,
                         'discount_amount' => $line['discount_amount'],
                         'tax_rate' => $line['tax_rate'],
                         'tax_amount' => $line['tax_amount'],
@@ -124,8 +136,11 @@ class SaleInvoiceController extends Controller
                             'product_id' => $product->id,
                             'product_variant_id' => 0,
                             'type' => StockMovement::SALE,
-                            'quantity_out' => (float) $line['quantity'],
-                            'unit_cost' => (float) ($product->purchase_price ?? 0),
+                            'quantity_out' => $qtyBase,
+                            'unit_cost' => $conversion->costPerBase($product),
+                            'unit_name' => $unit['name'],
+                            'unit_factor' => $unit['factor'],
+                            'quantity_entered' => $line['quantity'],
                             'user_id' => auth()->id(),
                             'notes' => 'Invoice ' . $sale->invoice_number,
                             'reference_type' => Sale::class,

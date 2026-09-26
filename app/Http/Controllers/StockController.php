@@ -10,6 +10,7 @@ use App\Models\StockMovement;
 use App\Services\AuditLogger;
 use App\Services\InventoryService;
 use App\Services\StockAlertService;
+use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -26,7 +27,7 @@ class StockController extends Controller
         );
 
         $products = Product::query()
-            ->with(['category', 'brand', 'unit', 'tax'])
+            ->with(['category', 'brand', 'unit', 'tax', 'purchaseUnit'])
             ->availableAtBranch($branchId)
             ->where('manage_stock', true)
             ->when($request->filled('category_id'), function ($query) use ($request) {
@@ -57,6 +58,7 @@ class StockController extends Controller
             'selectedBranchId' => $branchId ?: $this->currentBranchId(),
             'controlAccounts' => config('sellix.control_accounts', []),
             'adjustStatuses' => config('sellix.stock_adjust_statuses', []),
+            'conversion' => app(UnitConversionService::class),
         ]));
     }
 
@@ -73,13 +75,20 @@ class StockController extends Controller
             'status' => 'required|in:' . implode(',', $statuses),
             'control_account' => 'required|in:' . implode(',', $accounts),
             'quantity' => 'required|numeric|min:0.0001',
+            'adjust_unit' => 'nullable|in:base,purchase',
             'notes' => 'nullable|string|max:1000',
         ]);
 
         $this->assertBranchAccess((int) $data['branch_id']);
         $data['branch_id'] = $this->currentBranchId();
 
-        $qty = (float) $data['quantity'];
+        $qtyEntered = (float) $data['quantity'];
+        $conversion = app(UnitConversionService::class);
+        $product->loadMissing(['unit', 'purchaseUnit']);
+        $usePurchase = ($data['adjust_unit'] ?? 'base') === 'purchase';
+        $factor = $usePurchase ? $conversion->purchaseFactor($product) : 1.0;
+        $qty = $conversion->toBase($qtyEntered, $factor);
+        $unitName = $usePurchase ? $conversion->purchaseUnitLabel($product) : $conversion->baseUnitLabel($product);
         $inTypes = ['addition'];
         $type = StockMovement::ADJUSTMENT;
         if ($data['status'] === 'damaged') {
@@ -93,9 +102,12 @@ class StockController extends Controller
             'branch_id' => (int) $data['branch_id'],
             'product_id' => $product->id,
             'type' => $type,
-            'unit_cost' => $product->purchase_price,
+            'unit_cost' => $conversion->costPerBase($product),
+            'unit_name' => $unitName,
+            'unit_factor' => $factor,
+            'quantity_entered' => $qtyEntered,
             'user_id' => auth()->id(),
-            'notes' => trim(($data['notes'] ?? '') . ' [' . $data['control_account'] . ']'),
+            'notes' => trim(($data['notes'] ?? '') . ' [' . $data['control_account'] . '] ' . $qtyEntered . ' ' . $unitName),
             'reference_number' => strtoupper($data['status']),
             'occurred_at' => $data['occurred_at'],
         ];

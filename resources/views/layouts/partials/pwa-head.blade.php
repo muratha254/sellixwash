@@ -6,4 +6,4 @@
 <link rel="manifest" href="{{ route('pwa.manifest') }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}?v=2">
 <link rel="apple-touch-icon" href="{{ asset('img/pwa/apple-touch-icon.png') }}?v=2">
-<link rel="stylesheet" href="{{ asset('css/pwa.css') }}?v=1">
+<link rel="stylesheet" href="{{ asset('css/pwa.css') }}?v=2">

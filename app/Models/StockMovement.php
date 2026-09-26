@@ -31,6 +31,9 @@ class StockMovement extends Model
         'product_id',
         'product_variant_id',
         'type',
+        'unit_name',
+        'unit_factor',
+        'quantity_entered',
         'quantity_in',
         'quantity_out',
         'quantity_before',
@@ -45,6 +48,8 @@ class StockMovement extends Model
     ];
 
     protected $casts = [
+        'unit_factor' => 'decimal:6',
+        'quantity_entered' => 'decimal:6',
         'quantity_in' => 'decimal:4',
         'quantity_out' => 'decimal:4',
         'quantity_before' => 'decimal:4',
@@ -67,5 +72,26 @@ class StockMovement extends Model
     public function reference()
     {
         return $this->morphTo();
+    }
+
+    public function typeLabel(): string
+    {
+        $labels = [
+            self::OPENING => 'Opening stock',
+            self::PURCHASE_RECEIPT => 'Purchase',
+            self::SALE => 'Sale',
+            self::POS_SALE => 'POS sale',
+            self::SALE_VOID => 'Sale void',
+            self::SALE_RETURN => 'Sale return',
+            self::PURCHASE_RETURN => 'Purchase return',
+            self::ADJUSTMENT => 'Adjustment',
+            self::TRANSFER_OUT => 'Transfer out',
+            self::TRANSFER_IN => 'Transfer in',
+            self::DAMAGE => 'Damage',
+            self::ISSUE => 'Issue',
+            self::CONVERSION => 'Conversion',
+        ];
+
+        return $labels[$this->type] ?? ucfirst(str_replace('_', ' ', (string) $this->type));
     }
 }

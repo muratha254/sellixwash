@@ -18,6 +18,9 @@ class Product extends Model
         'category_id',
         'brand_id',
         'unit_id',
+        'purchase_unit_id',
+        'purchase_to_base',
+        'unit_pricing_mode',
         'tax_id',
         'name',
         'sku',
@@ -26,6 +29,7 @@ class Product extends Model
         'image_path',
         'purchase_price',
         'selling_price',
+        'base_selling_price',
         'wholesale_price',
         'reorder_level',
         'size',
@@ -45,11 +49,13 @@ class Product extends Model
     protected $casts = [
         'purchase_price' => 'decimal:2',
         'selling_price' => 'decimal:2',
+        'base_selling_price' => 'decimal:4',
         'wholesale_price' => 'decimal:2',
         'promo_price' => 'decimal:2',
         'profit_margin' => 'decimal:2',
         'sales_commission' => 'decimal:2',
         'conversion_rate' => 'decimal:4',
+        'purchase_to_base' => 'decimal:6',
         'reorder_level' => 'decimal:4',
         'has_variants' => 'boolean',
         'manage_stock' => 'boolean',
@@ -73,6 +79,16 @@ class Product extends Model
     public function unit()
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function purchaseUnit()
+    {
+        return $this->belongsTo(Unit::class, 'purchase_unit_id');
+    }
+
+    public function sellingUnits()
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function tax()

@@ -18,12 +18,16 @@
 ])
 
 <form method="get" action="{{ route('sales.index') }}" class="sx-filter-card sx-sales-filters" id="sx-sales-filter">
-    <select name="period" class="form-control" onchange="this.form.submit()">
+    <select name="period" id="sl-period" class="form-control">
         @foreach($periodOptions as $value => $label)
             <option value="{{ $value }}" @if($period === $value) selected @endif>{{ $label }}</option>
         @endforeach
     </select>
-    <select name="branch_id" class="form-control" onchange="this.form.submit()">
+    <label class="sx-date-label">From</label>
+    <input type="date" name="from_date" id="sl-from-date" class="form-control sx-date-input" value="{{ $fromDate ?? '' }}">
+    <label class="sx-date-label">To</label>
+    <input type="date" name="to_date" id="sl-to-date" class="form-control sx-date-input" value="{{ $toDate ?? '' }}">
+    <select name="branch_id" id="sl-branch" class="form-control">
         <option value="">All Branches</option>
         @foreach($branches as $option)
             <option value="{{ $option->id }}" @if((int) $filterBranchId === (int) $option->id) selected @endif>
@@ -31,12 +35,22 @@
             </option>
         @endforeach
     </select>
+    <button type="submit" class="btn sx-btn-gold"><i class="fa fa-search"></i> Filter</button>
 </form>
 
 <div class="sx-box sx-items-card">
     <div class="sx-items-toolbar">
         <h3 class="sx-box-title" style="flex:none;margin:0;"><i class="fa fa-list-alt"></i> Merged List</h3>
         <div class="sx-toolbar-actions">
+            <div class="sx-sales-totals">
+                <span class="sx-sales-total-main">
+                    Total sale
+                    <strong id="sl-head-total">Ksh {{ number_format((float) $salesTotal, 2) }}</strong>
+                </span>
+                <span>Paid <strong id="sl-head-paid">Ksh {{ number_format((float) $salesPaid, 2) }}</strong></span>
+                <span>Balance <strong id="sl-head-balance">Ksh {{ number_format((float) $salesBalance, 2) }}</strong></span>
+                <span id="sl-head-count">{{ (int) $salesCount }} sale{{ (int) $salesCount === 1 ? '' : 's' }}</span>
+            </div>
             @if($canCreate)
                 <a href="{{ route('pos.index') }}" class="btn sx-btn-gold"><i class="fa fa-plus"></i> New Sale</a>
             @endif
@@ -80,7 +94,7 @@
                             $isFinal = $sale->status === \App\Models\Sale::STATUS_COMPLETED;
                             $isVoided = $sale->status === \App\Models\Sale::STATUS_VOIDED;
                         @endphp
-                        <tr>
+                        <tr class="{{ $isVoided ? 'sl-voided' : 'sl-countable' }}">
                             <td class="sx-check-col"><input type="checkbox" class="sl-row-check" value="{{ $sale->id }}"></td>
                             <td class="sx-row-num"></td>
                             <td data-order="{{ optional($sale->sale_date)->format('Y-m-d H:i:s') }}">
@@ -165,6 +179,15 @@
                         </tr>
                     @endforeach
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="6" class="text-right">Total sale</th>
+                        <th id="sl-foot-total">Ksh {{ number_format((float) $salesTotal, 2) }}</th>
+                        <th id="sl-foot-paid">Ksh {{ number_format((float) $salesPaid, 2) }}</th>
+                        <th id="sl-foot-balance">Ksh {{ number_format((float) $salesBalance, 2) }}</th>
+                        <th colspan="5"></th>
+                    </tr>
+                </tfoot>
             </table>
         </div>
     </div>
@@ -337,6 +360,17 @@
 <script src="{{ asset('AdminLTE-2/bower_components/datatables.net-bs/js/dataTables.bootstrap.min.js') }}"></script>
 <script>
 (function ($) {
+    var form = $('#sx-sales-filter');
+    $('#sl-period, #sl-branch').on('change', function () {
+        if (this.id === 'sl-period' && this.value === 'custom') {
+            return;
+        }
+        form.submit();
+    });
+    $('#sl-from-date, #sl-to-date').on('change', function () {
+        $('#sl-period').val('custom');
+    });
+
     var table = $('#sl-table').DataTable({
         pageLength: 25,
         lengthMenu: [10, 25, 50, 100],
@@ -365,6 +399,38 @@
             api.column(1, { page: 'current' }).nodes().each(function (cell, i) {
                 cell.innerHTML = (start + i + 1) + '.';
             });
+        },
+        footerCallback: function () {
+            var api = this.api();
+            function money(n) {
+                return 'Ksh ' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            function sumCol(idx) {
+                var total = 0;
+                api.rows({ search: 'applied' }).every(function () {
+                    var row = this.node();
+                    if (!row || row.classList.contains('sl-voided')) {
+                        return;
+                    }
+                    var cell = $(row).find('td').eq(idx);
+                    total += parseFloat(cell.attr('data-order')) || 0;
+                });
+                return total;
+            }
+            var saleTotal = sumCol(6);
+            var paid = sumCol(7);
+            var balance = sumCol(8);
+            var count = 0;
+            api.rows({ search: 'applied' }).every(function () {
+                var row = this.node();
+                if (row && !row.classList.contains('sl-voided')) {
+                    count += 1;
+                }
+            });
+            $('#sl-foot-total, #sl-head-total').text(money(saleTotal));
+            $('#sl-foot-paid, #sl-head-paid').text(money(paid));
+            $('#sl-foot-balance, #sl-head-balance').text(money(balance));
+            $('#sl-head-count').text(count + (count === 1 ? ' sale' : ' sales'));
         }
     });
 

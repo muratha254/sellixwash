@@ -75,14 +75,29 @@ class SaleReturnController extends Controller
                 'sale_item_id' => (int) $item['sale_item_id'],
                 'product_id' => $item['product_id'] ? (int) $item['product_id'] : null,
                 'product_variant_id' => (int) $item['product_variant_id'],
-                'quantity' => $qty,
-                'unit_price' => (float) $item['unit_price'],
-                'line_total' => round($qty * (float) $item['unit_price'], 2),
-                'condition' => $row['condition'] === 'yes' ? 'good' : 'damaged',
-                'restore_stock' => $row['condition'] === 'yes',
-                'manage_stock' => (bool) $item['manage_stock'],
-                'cost_price' => (float) $item['cost_price'],
-            ];
+                    'quantity' => $qty,
+                    'unit_price' => (float) $item['unit_price'],
+                    'line_total' => round($qty * (float) $item['unit_price'], 2),
+                    'condition' => $row['condition'] === 'yes' ? 'good' : 'damaged',
+                    'restore_stock' => $row['condition'] === 'yes',
+                    'manage_stock' => (bool) $item['manage_stock'],
+                    'cost_price' => (float) $item['cost_price'],
+                    'quantity_base' => (function () use ($item, $qty) {
+                        $sold = (float) ($item['sold_qty'] ?? 0);
+                        $snap = (float) ($item['quantity_base'] ?? 0);
+                        if ($sold > 0 && $snap > 0) {
+                            return round($snap * ($qty / $sold), 6);
+                        }
+                        $factor = (float) ($item['unit_factor'] ?? 1);
+
+                        return $factor > 0 ? round($qty * $factor, 6) : $qty;
+                    })(),
+                    'unit_name' => $item['unit_name'] ?? null,
+                    'unit_factor' => $item['unit_factor'] ?? 1,
+                    'cost_per_base' => ((float) ($item['unit_factor'] ?? 1) > 0)
+                        ? round((float) $item['cost_price'] / (float) $item['unit_factor'], 6)
+                        : (float) $item['cost_price'],
+                ];
         }
 
         if (count($lines) === 0) {
@@ -132,8 +147,11 @@ class SaleReturnController extends Controller
                             'product_id' => $line['product_id'],
                             'product_variant_id' => $line['product_variant_id'],
                             'type' => StockMovement::SALE_RETURN,
-                            'quantity_in' => $line['quantity'],
-                            'unit_cost' => $line['cost_price'],
+                            'quantity_in' => $line['quantity_base'],
+                            'unit_cost' => $line['cost_per_base'] ?? $line['cost_price'],
+                            'unit_name' => $line['unit_name'],
+                            'unit_factor' => $line['unit_factor'],
+                            'quantity_entered' => $line['quantity'],
                             'user_id' => auth()->id(),
                             'notes' => 'Sale return ' . $return->number,
                             'reference_type' => SaleReturn::class,
@@ -207,6 +225,9 @@ class SaleReturnController extends Controller
                 'available' => $available,
                 'unit_price' => (float) $item->unit_price,
                 'cost_price' => (float) $item->cost_price,
+                'unit_name' => $item->unit_name,
+                'unit_factor' => (float) ($item->unit_factor ?: 1),
+                'quantity_base' => (float) $item->baseQuantity(),
                 'manage_stock' => optional($item->product)->manage_stock ? true : false,
             ];
         })->filter(function ($item) {

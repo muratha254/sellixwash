@@ -95,10 +95,11 @@
             <div class="table-responsive">
                 <table class="table table-bordered sx-gold-table" id="sx-is-table">
                     <thead>
-                        <tr><th colspan="9" class="text-center">ITEMS SALES REPORT FOR ~~~</th></tr>
+                        <tr><th colspan="13" class="text-center">ITEMS SALES REPORT FOR ~~~</th></tr>
                         <tr>
                             <th>#</th><th>Invoice Number</th><th>Sales Date</th><th>Date/Time</th><th>Customer Name</th>
-                            <th>Item Name</th><th class="text-right">Item Sales Count</th>
+                            <th>Item Name</th><th>Unit</th><th class="text-right">Qty</th><th class="text-right">Converted</th>
+                            <th class="text-right">Price</th><th class="text-right">Cost</th><th class="text-right">Profit</th>
                             <th class="text-right">Invoice Total(Ksh)</th><th>Sold By</th>
                         </tr>
                     </thead>
@@ -111,12 +112,17 @@
                                 <td>{{ $row['datetime'] }}</td>
                                 <td>{{ $row['customer'] }}</td>
                                 <td>{{ $row['item'] }}</td>
+                                <td>{{ $row['unit'] ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($row['qty'], 2) }}</td>
+                                <td class="text-right">{{ number_format($row['qty_base'] ?? $row['qty'], 2) }}</td>
+                                <td class="text-right">{{ number_format($row['unit_price'] ?? 0, 2) }}</td>
+                                <td class="text-right">{{ number_format($row['cost'] ?? 0, 2) }}</td>
+                                <td class="text-right">{{ number_format($row['profit'] ?? 0, 2) }}</td>
                                 <td class="text-right">{{ number_format($row['invoice_total'], 2) }}</td>
                                 <td>{{ $row['sold_by'] }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="9">No records found.</td></tr>
+                            <tr><td colspan="13">No records found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

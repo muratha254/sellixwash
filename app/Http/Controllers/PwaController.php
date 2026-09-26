@@ -61,11 +61,47 @@ class PwaController extends Controller
         $path = public_path('sw.js');
         abort_unless(is_file($path), 404);
 
-        return response(file_get_contents($path), 200, [
+        $stamp = $this->appVersionStamp();
+        $body = str_replace('__APP_VERSION__', $stamp, file_get_contents($path));
+        $body .= "\n// build: " . $stamp . "\n";
+
+        return response($body, 200, [
             'Content-Type' => 'application/javascript; charset=UTF-8',
-            'Cache-Control' => 'no-cache',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
             'Service-Worker-Allowed' => $this->serviceWorkerScope(),
         ]);
+    }
+
+    public function version()
+    {
+        return response()->json([
+            'version' => $this->appVersionStamp(),
+        ], 200, [
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        ]);
+    }
+
+    private function appVersionStamp(): string
+    {
+        $files = array_merge(
+            [
+                public_path('sw.js'),
+                public_path('js/pwa.js'),
+                public_path('css/pwa.css'),
+                public_path('css/sellix-app.css'),
+                public_path('css/fleet-theme.css'),
+            ],
+            glob(app_path('Http/Controllers/*.php')) ?: [],
+            glob(resource_path('views/layouts/*.blade.php')) ?: []
+        );
+        $times = [];
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                $times[] = filemtime($file);
+            }
+        }
+
+        return (string) (max($times) ?: time());
     }
 
     private function serviceWorkerScope(): string

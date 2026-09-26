@@ -72,14 +72,27 @@
                         <th>Total Income</th>
                         <th class="text-right">{{ number_format($report['income_total'], 2) }}</th>
                     </tr>
-                    <tr><th colspan="2">Expenses</th></tr>
-                    @forelse($report['expenses'] as $row)
+                    <tr><th colspan="2">Cost of Sales</th></tr>
+                    @forelse($report['cogs'] ?? [] as $row)
                         <tr>
                             <td>{{ $row['name'] }}</td>
                             <td class="text-right">{{ number_format($row['amount'], 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="2">No expenses in this period.</td></tr>
+                        <tr><td colspan="2">No cost of sales in this period.</td></tr>
+                    @endforelse
+                    <tr>
+                        <th>Gross Profit</th>
+                        <th class="text-right">{{ number_format($report['gross_profit'] ?? $report['net'], 2) }}</th>
+                    </tr>
+                    <tr><th colspan="2">Operating Expenses</th></tr>
+                    @forelse($report['operating_expenses'] ?? [] as $row)
+                        <tr>
+                            <td>{{ $row['name'] }}</td>
+                            <td class="text-right">{{ number_format($row['amount'], 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="2">No operating expenses in this period.</td></tr>
                     @endforelse
                     <tr>
                         <th>Total Expenses</th>

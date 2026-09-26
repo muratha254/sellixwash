@@ -182,6 +182,40 @@
     </div>
 </div>
 
+<div class="modal fade" id="sx-pos-sell-modal" tabindex="-1">
+    <div class="modal-dialog" style="max-width:380px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title" id="sx-sell-name">Sell</h4>
+            </div>
+            <div class="modal-body">
+                <p class="help-block" id="sx-sell-stock" style="margin-top:0;"></p>
+                <div class="form-group">
+                    <label>Sell As</label>
+                    <select id="sx-sell-as" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity</label>
+                    <input type="number" id="sx-sell-qty" class="form-control" min="0.0001" step="0.0001" value="1">
+                </div>
+                <div class="form-group">
+                    <label>Price</label>
+                    <input type="text" id="sx-sell-price" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Total</label>
+                    <input type="text" id="sx-sell-total" class="form-control" readonly>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-success" id="sx-sell-add">Add to Cart</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="sx-pos-pay-modal" tabindex="-1">
     <div class="modal-dialog pos-pay-dialog">
         <div class="modal-content pos-pay-modal">
@@ -327,7 +361,7 @@
         if (row.type === 'W' && row.wholesale_price > 0) {
             inc = row.tax_inclusive ? row.wholesale_price : row.wholesale_price * (1 + (row.tax_rate || 0) / 100);
         }
-        return row.apply_tax ? inc : Math.max(0, inc - (row.tax_amount || 0));
+        return inc;
     }
     function lineTax(row) {
         return row.apply_tax ? (row.tax_amount || 0) : 0;
@@ -358,11 +392,11 @@
         cart.forEach(function (row, i) {
             var price = linePrice(row);
             html += '<tr class="pos-line-row">';
-            html += '<td class="pos-line-name">' + escapeHtml(row.name) + '</td>';
+            html += '<td class="pos-line-name">' + escapeHtml(row.name) + (row.unit_name ? ' <small class="pos-unit-tag">' + escapeHtml(row.unit_name) + '</small>' : '') + '</td>';
             html += '<td class="pos-line-qty">';
             html += '<div class="pos-stepper">';
             html += '<button type="button" class="pos-step" data-i="' + i + '" data-d="-1">&minus;</button>';
-            html += '<input type="number" min="0.0001" step="1" class="pos-qty" data-i="' + i + '" value="' + row.quantity + '">';
+            html += '<input type="number" min="0.0001" step="0.0001" class="pos-qty" data-i="' + i + '" value="' + row.quantity + '">';
             html += '<button type="button" class="pos-step" data-i="' + i + '" data-d="1">+</button>';
             html += '</div>';
             html += '<input type="text" class="pos-serial" data-i="' + i + '" placeholder="Enter Serial/Key/Unit" value="' + escapeHtml(row.serial || '') + '">';
@@ -382,20 +416,54 @@
         $('#sx-pos-grand').text(money(t.grand));
     }
 
-    function addProduct(item, qty) {
-        qty = qty || 1;
-        var existing = cart.filter(function (row) { return row.id === item.id; })[0];
+    function addProduct(item, qty, unitKey) {
+        qty = parseFloat(qty) || 1;
+        var units = item.selling_units || [];
+        var unit = null;
+        if (unitKey) {
+            unit = units.filter(function (u) {
+                return String(u.key) === String(unitKey) || String(u.id) === String(unitKey);
+            })[0];
+        }
+        if (!unit && item.scan_sell_as) {
+            unit = units.filter(function (u) { return String(u.key) === String(item.scan_sell_as); })[0];
+        }
+        if (!unit && item.scan_unit_id) {
+            unit = units.filter(function (u) { return String(u.id) === String(item.scan_unit_id); })[0];
+        }
+        if (!unit) {
+            unit = units.filter(function (u) { return u.is_default; })[0] || units[0] || {
+                id: item.unit_id || null,
+                key: item.sell_as || 'base',
+                name: item.unit_name || '',
+                selling_price: item.selling_price,
+                factor: item.unit_factor || 1
+            };
+        }
+        var rate = item.tax_rate || 0;
+        var selling = Number(unit.selling_price || item.selling_price || 0);
+        var inclusive = !!item.tax_inclusive;
+        var price = inclusive ? selling : +(selling * (1 + rate / 100)).toFixed(2);
+        var taxAmount = rate > 0
+            ? (inclusive ? +(selling * rate / (100 + rate)).toFixed(2) : +(selling * rate / 100).toFixed(2))
+            : 0;
+        var key = String(item.id) + ':' + String(unit.key || unit.id || 0);
+        var existing = cart.filter(function (row) { return row.line_key === key; })[0];
         if (existing) {
-            existing.quantity += qty;
+            existing.quantity = +(existing.quantity + qty).toFixed(4);
         } else {
             cart.push({
                 id: item.id,
+                line_key: key,
+                product_unit_id: unit.id || null,
+                sell_as: unit.key || 'base',
+                unit_name: unit.name || '',
                 name: item.name,
-                price: item.price,
+                price: price,
                 wholesale_price: item.wholesale_price || 0,
-                tax_inclusive: !!item.tax_inclusive,
-                tax_rate: item.tax_rate || 0,
-                tax_amount: item.tax_amount || 0,
+                tax_inclusive: inclusive,
+                tax_rate: rate,
+                tax_amount: taxAmount,
                 apply_tax: true,
                 type: 'R',
                 serial: '',
@@ -404,6 +472,50 @@
         }
         renderCart();
     }
+
+    var sellItem = null;
+    function openSellModal(item, presetKey) {
+        sellItem = item;
+        $('#sx-sell-name').text(item.name);
+        $('#sx-sell-stock').text('Available stock: ' + (item.qty_display || item.qty || 0));
+        var units = item.selling_units || [];
+        var html = '';
+        units.forEach(function (u) {
+            html += '<option value="' + escapeHtml(u.key || '') + '">' + escapeHtml(u.name) + ' — ' + money(u.selling_price) + '</option>';
+        });
+        $('#sx-sell-as').html(html);
+        if (presetKey) $('#sx-sell-as').val(presetKey);
+        else if (item.scan_sell_as) $('#sx-sell-as').val(item.scan_sell_as);
+        $('#sx-sell-qty').val(1);
+        refreshSellPreview();
+        $('#sx-pos-sell-modal').modal('show');
+        setTimeout(function () { $('#sx-sell-qty').focus().select(); }, 300);
+    }
+    function currentSellUnit() {
+        if (!sellItem) return null;
+        var key = $('#sx-sell-as').val();
+        return (sellItem.selling_units || []).filter(function (u) { return String(u.key) === String(key); })[0];
+    }
+    function refreshSellPreview() {
+        var unit = currentSellUnit();
+        var qty = parseFloat($('#sx-sell-qty').val()) || 0;
+        if (!unit) return;
+        $('#sx-sell-price').val(money(unit.selling_price) + ' / ' + unit.name);
+        $('#sx-sell-total').val(money(unit.selling_price * qty));
+    }
+    $('#sx-sell-as, #sx-sell-qty').on('input change', refreshSellPreview);
+    $('#sx-sell-add').on('click', function () {
+        var qty = parseFloat($('#sx-sell-qty').val());
+        if (!(qty > 0) || !sellItem) return;
+        addProduct(sellItem, qty, $('#sx-sell-as').val());
+        $('#sx-pos-sell-modal').modal('hide');
+    });
+    $('#sx-sell-qty').on('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            $('#sx-sell-add').click();
+        }
+    });
 
     function cartPayload() {
         return {
@@ -416,7 +528,7 @@
             discount_value: discountValue,
             discount_amount: totals().discount,
             items: cart.map(function (row) {
-                return { product_id: row.id, quantity: row.quantity };
+                return { product_id: row.id, product_unit_id: row.product_unit_id || null, sell_as: row.sell_as || null, quantity: row.quantity, apply_tax: row.apply_tax === false ? 0 : 1 };
             })
         };
     }
@@ -462,14 +574,22 @@
                 (data.products || []).forEach(function (item) {
                     var empty = !(item.qty > 0);
                     tiles += '<button type="button" class="pos-tile' + (empty ? ' is-empty' : '') + '" data-item=\'' + JSON.stringify(item).replace(/'/g, '&#39;') + '\'>';
-                    tiles += '<div class="pos-tile-meta">Qty: ' + item.qty + ' Price: ' + Number(item.price || 0).toFixed(0) + '</div>';
+                    tiles += '<div class="pos-tile-meta">Qty: ' + escapeHtml(item.qty_display || String(item.qty)) + '</div>';
                     tiles += '<div class="pos-tile-icon">';
                     if (item.image) {
                         tiles += '<img src="' + item.image + '" alt="">';
                     } else {
                         tiles += '<span class="pos-no-photo"><i class="fa fa-camera"></i></span>';
                     }
-                    tiles += '</div><div class="pos-tile-name">' + escapeHtml(item.name) + '</div></button>';
+                    tiles += '</div><div class="pos-tile-name">' + escapeHtml(item.name) + '</div>';
+                    if (item.packaging && item.selling_units && item.selling_units.length) {
+                        tiles += '<div class="pos-unit-chips">';
+                        item.selling_units.filter(function (u) { return u.key === 'purchase' || u.key === 'base'; }).forEach(function (u) {
+                            tiles += '<span class="pos-unit-chip" data-unit-key="' + escapeHtml(u.key) + '">' + escapeHtml(u.name) + '<em>' + money(u.selling_price) + '</em></span>';
+                        });
+                        tiles += '</div>';
+                    }
+                    tiles += '</button>';
                 });
                 $('#sx-pos-grid').html(tiles || '<div class="pos-empty">No items</div>');
                 if (opts.notify) {
@@ -533,12 +653,31 @@
         openCustomer();
     });
 
-    $(document).on('click', '.pos-tile', function () {
+    $(document).on('click', '.pos-unit-chip', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var item = $(this).closest('.pos-tile, .pos-search-item').data('item');
+        if (typeof item === 'string') {
+            item = JSON.parse(item.replace(/&#39;/g, "'"));
+        }
+        openSellModal(item, $(this).data('unit-key') || null);
+        $('#sx-pos-search').val('');
+        $('#sx-pos-results').prop('hidden', true).empty();
+    });
+
+    $(document).on('click', '.pos-tile', function (e) {
+        if ($(e.target).closest('.pos-unit-chip').length) {
+            return;
+        }
         var item = $(this).data('item');
         if (typeof item === 'string') {
             item = JSON.parse(item.replace(/&#39;/g, "'"));
         }
-        addProduct(item, 1);
+        if (item.packaging) {
+            openSellModal(item, item.scan_sell_as || null);
+        } else {
+            addProduct(item, 1, item.scan_sell_as || 'base');
+        }
     });
 
     $('#sx-pos-search').on('input', function () {
@@ -556,16 +695,33 @@
                 }
                 var html = '';
                 items.forEach(function (item) {
-                    html += '<button type="button" class="pos-search-item" data-item=\'' + JSON.stringify(item).replace(/'/g, '&#39;') + '\'>' + escapeHtml(item.name) + ' <small>' + money(item.price) + '</small></button>';
+                    html += '<button type="button" class="pos-search-item" data-item=\'' + JSON.stringify(item).replace(/'/g, '&#39;') + '\'><strong>' + escapeHtml(item.name) + '</strong>';
+                    if (item.packaging && item.selling_units && item.selling_units.length) {
+                        html += '<span class="pos-unit-chips">';
+                        item.selling_units.filter(function (u) { return u.key === 'purchase' || u.key === 'base'; }).forEach(function (u) {
+                            html += '<span class="pos-unit-chip" data-unit-key="' + escapeHtml(u.key) + '">' + escapeHtml(u.name) + '<em>' + money(u.selling_price) + '</em></span>';
+                        });
+                        html += '</span>';
+                    } else {
+                        html += ' <small>' + money(item.price) + '</small>';
+                    }
+                    html += '</button>';
                 });
                 $('#sx-pos-results').html(html).prop('hidden', false);
             });
         }, 200);
     });
-    $(document).on('click', '.pos-search-item', function () {
+    $(document).on('click', '.pos-search-item', function (e) {
+        if ($(e.target).closest('.pos-unit-chip').length) {
+            return;
+        }
         var item = $(this).data('item');
         if (typeof item === 'string') item = JSON.parse(item.replace(/&#39;/g, "'"));
-        addProduct(item, 1);
+        if (item.packaging) {
+            openSellModal(item, item.scan_sell_as || null);
+        } else {
+            addProduct(item, 1, 'base');
+        }
         $('#sx-pos-search').val('');
         $('#sx-pos-results').prop('hidden', true).empty();
     });
@@ -935,13 +1091,17 @@
             cart = (data.items || []).map(function (item) {
                 return {
                     id: item.id,
+                    line_key: String(item.id) + ':' + String(item.sell_as || item.unit_id || 0),
+                    product_unit_id: item.unit_id || null,
+                    sell_as: item.sell_as || 'base',
+                    unit_name: item.unit_name || '',
                     name: item.name,
                     price: item.price,
                     wholesale_price: item.wholesale_price || 0,
                     tax_inclusive: !!item.tax_inclusive,
                     tax_rate: item.tax_rate || 0,
                     tax_amount: item.tax_amount || 0,
-                    apply_tax: true,
+                    apply_tax: item.apply_tax !== false && item.apply_tax !== 0 && item.apply_tax !== '0',
                     type: 'R',
                     serial: '',
                     quantity: item.qty_sold || 1

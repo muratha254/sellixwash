@@ -14,7 +14,7 @@
     $stockOpen = ['stock.manager', 'stock.alert', 'stock.issued', 'stock.conversion', 'stock.transfers'];
 
     $purchaseOpen = in_array($active, [
-        'purchases.create', 'purchases.index', 'purchases.returns', 'purchases.debit-notes',
+        'purchases.create', 'purchases.index', 'purchases.returns', 'purchases.debit-notes', 'units.index',
     ], true);
 
     $salesOpen = in_array($active, [
@@ -66,7 +66,7 @@
                 ['key' => 'stock.transfers', 'label' => 'Stock Transfers', 'icon' => 'fa-exchange', 'url' => route('stock.transfers.index'), 'show' => $can('inventory.transfer') || $can('inventory.view')],
                 ['key' => 'categories.index', 'label' => 'Categories List', 'icon' => 'fa-list-ul', 'url' => route('categories.index'), 'show' => $can('categories.view')],
                 ['key' => 'brands.index', 'label' => 'Brands List', 'icon' => 'fa-list-ul', 'url' => route('brands.index'), 'show' => $can('brands.view')],
-                ['key' => 'units.index', 'label' => 'Unit List(UOM)', 'icon' => 'fa-list-ul', 'url' => route('units.index'), 'show' => $can('units.view')],
+                ['key' => 'units.index', 'label' => 'Units (Stock & Purchase)', 'icon' => 'fa-balance-scale', 'url' => route('units.index'), 'show' => $can('units.view')],
                 ['key' => 'products.labels', 'label' => 'Print Labels', 'icon' => 'fa-barcode', 'url' => route('products.labels'), 'show' => $can('products.view')],
                 ['key' => 'stock.issued', 'label' => 'Issued/Damaged', 'icon' => 'fa-map-marker', 'url' => route('stock.issued'), 'show' => $can('inventory.adjust')],
                 ['key' => 'products.prices', 'label' => 'Price Change Log', 'icon' => 'fa-info-circle', 'url' => route('products.prices'), 'show' => $can('products.view')],
@@ -83,6 +83,7 @@
             'open' => $purchaseOpen,
             'children' => [
                 ['key' => 'purchases.create', 'label' => 'New Purchase', 'icon' => 'fa-plus', 'url' => route('purchases.create'), 'show' => $can('purchases.create')],
+                ['key' => 'units.index', 'label' => 'Purchase Units', 'icon' => 'fa-balance-scale', 'url' => route('units.index'), 'show' => $can('units.view')],
                 ['key' => 'purchases.index', 'label' => 'Purchase List', 'icon' => 'fa-list', 'url' => route('purchases.index'), 'show' => $can('purchases.view')],
                 ['key' => 'purchases.returns', 'label' => 'Purchase Return', 'icon' => 'fa-refresh', 'url' => route('purchase-returns.index'), 'show' => $can('purchases.return')],
                 ['key' => 'purchases.debit-notes', 'label' => 'Debit Notes', 'icon' => 'fa-list', 'url' => route('debit-notes.index'), 'show' => $can('purchases.view')],

@@ -208,6 +208,45 @@
                             <textarea name="sales_invoice_terms" class="form-control" rows="4">{{ $v('sales_invoice_terms') }}</textarea>
                         </div>
                     </div>
+                    <div class="col-md-12">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Enable Multi-Unit Selling <span class="sx-req">*</span></label>
+                                    <select name="multi_unit_selling" class="form-control" required>
+                                        @foreach($yesNo as $opt)<option value="{{ $opt }}" @if($v('multi_unit_selling', 'Yes') === $opt) selected @endif>{{ $opt }}</option>@endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Allow Fractional Quantities <span class="sx-req">*</span></label>
+                                    <select name="allow_fractional_qty" class="form-control" required>
+                                        @foreach($yesNo as $opt)<option value="{{ $opt }}" @if($v('allow_fractional_qty', 'Yes') === $opt) selected @endif>{{ $opt }}</option>@endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Stock Display Mode <span class="sx-req">*</span></label>
+                                    <select name="stock_display_mode" class="form-control" required>
+                                        <option value="both" @if($v('stock_display_mode', 'both') === 'both') selected @endif>Base + converted</option>
+                                        <option value="base" @if($v('stock_display_mode') === 'base') selected @endif>Base unit only</option>
+                                        <option value="purchase" @if($v('stock_display_mode') === 'purchase') selected @endif>Purchase / pack unit</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Default Unit Pricing Mode <span class="sx-req">*</span></label>
+                                    <select name="default_unit_pricing_mode" class="form-control" required>
+                                        <option value="automatic" @if($v('default_unit_pricing_mode', 'automatic') === 'automatic') selected @endif>Automatic conversion</option>
+                                        <option value="manual" @if($v('default_unit_pricing_mode', 'automatic') === 'manual') selected @endif>Manual extra unit prices</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 @if($canUpdate)
                     <div class="sx-form-actions text-center">

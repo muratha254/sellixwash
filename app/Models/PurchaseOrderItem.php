@@ -11,13 +11,15 @@ class PurchaseOrderItem extends Model
 
     protected $fillable = [
         'company_id', 'purchase_order_id', 'product_id', 'product_variant_id',
-        'description', 'quantity', 'quantity_received', 'unit_cost', 'selling_price',
+        'description', 'unit_name', 'unit_factor', 'quantity', 'quantity_base', 'quantity_received', 'unit_cost', 'selling_price',
         'tax_rate', 'tax_amount', 'discount_amount', 'discount_percent', 'line_total',
         'expiry_date',
     ];
 
     protected $casts = [
         'quantity' => 'decimal:4',
+        'quantity_base' => 'decimal:6',
+        'unit_factor' => 'decimal:6',
         'quantity_received' => 'decimal:4',
         'unit_cost' => 'decimal:2',
         'selling_price' => 'decimal:2',

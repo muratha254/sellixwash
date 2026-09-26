@@ -32,7 +32,14 @@
                     </div>
                     <div class="form-group">
                         <label class="sx-req">Adjust Qty *</label>
-                        <input type="number" step="0.0001" min="0.0001" name="quantity" class="form-control" placeholder="Qty to Adjust(Type number, e.g 20,30...)" required>
+                        <input type="number" step="0.0001" min="0.0001" name="quantity" class="form-control" placeholder="Qty to Adjust" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Unit</label>
+                        <select name="adjust_unit" class="form-control">
+                            <option value="base">Stock / base unit</option>
+                            <option value="purchase">Purchase / pack unit</option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label>Narrative</label>

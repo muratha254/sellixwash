@@ -10,6 +10,7 @@ use App\Models\ProductBranchStock;
 use App\Models\StockMovement;
 use App\Services\AuditLogger;
 use App\Services\InventoryService;
+use App\Services\UnitConversionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class ProductController extends Controller
         $branchId = $this->currentBranchId();
 
         $products = Product::query()
-            ->with(['category', 'brand', 'unit', 'tax'])
+            ->with(['category', 'brand', 'unit', 'tax', 'purchaseUnit', 'sellingUnits'])
             ->availableAtBranch($branchId)
             ->when($request->filled('category_id'), function ($query) use ($request) {
                 $query->where('category_id', $request->category_id);
@@ -39,20 +40,24 @@ class ProductController extends Controller
             ->get();
 
         $stockByProduct = collect();
+        $soldByProduct = collect();
         if ($branchId) {
+            $productIds = $products->pluck('id');
             $stockByProduct = ProductBranchStock::query()
                 ->withoutGlobalScope('branch')
                 ->where('branch_id', $branchId)
-                ->whereIn('product_id', $products->pluck('id'))
+                ->whereIn('product_id', $productIds)
                 ->selectRaw('product_id, SUM(quantity) as quantity')
                 ->groupBy('product_id')
                 ->pluck('quantity', 'product_id');
+            $soldByProduct = $this->soldQtyByProduct($branchId, $productIds);
         }
 
         return view('products.index', array_merge(fleet_shared_view_data(), $this->catalogLookups(), [
             'activeMenu' => 'products.index',
             'products' => $products,
             'stockByProduct' => $stockByProduct,
+            'soldByProduct' => $soldByProduct,
             'selectedBranchId' => $branchId,
             'filters' => $request->only(['category_id', 'status']),
             'canCreate' => auth()->user()->hasPermission('products.create'),
@@ -61,6 +66,7 @@ class ProductController extends Controller
             'canConvert' => auth()->user()->hasPermission('products.create'),
             'canViewCost' => auth()->user()->hasPermission('products.view_cost'),
             'currencyCode' => optional(auth()->user()->company)->currency_code ?? 'KES',
+            'conversion' => app(UnitConversionService::class),
         ]));
     }
 
@@ -86,7 +92,7 @@ class ProductController extends Controller
         ]));
     }
 
-    public function store(Request $request, InventoryService $inventory, AuditLogger $audit)
+    public function store(Request $request, InventoryService $inventory, AuditLogger $audit, UnitConversionService $conversion)
     {
         $this->authorizePermission('products.create');
 
@@ -100,21 +106,33 @@ class ProductController extends Controller
         }
 
         $opening = (float) $request->input('opening_stock', 0);
-        unset($data['opening_stock'], $data['branch_id']);
+        $openingUnit = $request->input('opening_stock_unit', 'base');
+        $sellingUnits = $request->input('selling_units', []);
+        unset($data['opening_stock'], $data['opening_stock_unit'], $data['branch_id'], $data['selling_units']);
 
         if (empty($data['barcode']) && ! empty($data['sku'])) {
             $data['barcode'] = $data['sku'];
         }
 
+        if (empty($data['purchase_unit_id'])) {
+            $data['purchase_unit_id'] = $data['unit_id'] ?? null;
+        }
+        $data['purchase_to_base'] = $data['purchase_to_base'] ?? 1;
+        $data['unit_pricing_mode'] = $data['unit_pricing_mode'] ?? 'automatic';
+
         $product = Product::query()->create($data);
+        $conversion->syncSellingUnits($product, is_array($sellingUnits) ? $sellingUnits : [], (int) $product->company_id);
+
         $branchId = $this->currentBranchId();
         abort_unless($branchId, 422, 'Select an active branch before creating items.');
         $this->assertBranchAccess($branchId);
 
+        $openingBase = $this->openingToBase($product->fresh(['purchaseUnit', 'unit']), $opening, $openingUnit, $conversion);
+
         try {
             $this->ensureBranchStock($product, $branchId);
-            $this->applyOpeningStock($inventory, $product, $branchId, $opening, StockMovement::OPENING, 'Opening stock');
-            $this->recordBatch($product, $branchId, $opening);
+            $this->applyOpeningStock($inventory, $product, $branchId, $openingBase, StockMovement::OPENING, $this->openingNote($opening, $openingUnit, $product, $conversion));
+            $this->recordBatch($product, $branchId, $openingBase);
         } catch (NegativeStockException $e) {
             return redirect()->route('products.edit', $product)->with('error', $e->getMessage());
         }
@@ -129,9 +147,12 @@ class ProductController extends Controller
         $this->authorizePermission('products.view');
         $this->authorizeProductBranch($product);
 
-        $product->load(['category', 'brand', 'unit', 'tax']);
+        $product->load(['category', 'brand', 'unit', 'tax', 'purchaseUnit', 'sellingUnits']);
         $branchId = $this->currentBranchId();
         $qty = $product->quantityAtBranch($branchId);
+        $soldQty = $branchId
+            ? (float) ($this->soldQtyByProduct($branchId, collect([$product->id]))[$product->id] ?? 0)
+            : 0.0;
 
         if ($branchId && $qty != 0.0 && ! $product->batches()->withoutGlobalScope('branch')->where('branch_id', $branchId)->exists()) {
             $this->recordBatch($product, $branchId, $qty);
@@ -149,11 +170,22 @@ class ProductController extends Controller
             ->where('branch_id', $branchId)
             ->whereIn('product_id', $children->pluck('id'))
             ->pluck('quantity', 'product_id');
+        $movements = StockMovement::query()
+            ->withoutGlobalScope('branch')
+            ->where('product_id', $product->id)
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->with('user')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(250)
+            ->get();
 
         return view('products.show', array_merge(fleet_shared_view_data(), $this->catalogLookups(), [
             'activeMenu' => 'products.index',
             'product' => $product,
             'quantity' => $qty,
+            'soldQty' => $soldQty,
+            'movements' => $movements,
             'batches' => $batches,
             'children' => $children,
             'childStock' => $childStock,
@@ -161,6 +193,7 @@ class ProductController extends Controller
             'canUpdate' => auth()->user()->hasPermission('products.update'),
             'canCreate' => auth()->user()->hasPermission('products.create'),
             'canViewCost' => auth()->user()->hasPermission('products.view_cost'),
+            'conversion' => app(UnitConversionService::class),
         ]));
     }
 
@@ -342,11 +375,11 @@ class ProductController extends Controller
         return view('products.form', array_merge(fleet_shared_view_data(), $this->catalogLookups(), [
             'activeMenu' => 'products.index',
             'selectedBranchId' => $this->currentBranchId(),
-            'product' => $product,
+            'product' => $product->load(['sellingUnits', 'purchaseUnit']),
         ]));
     }
 
-    public function update(Request $request, Product $product, AuditLogger $audit, InventoryService $inventory)
+    public function update(Request $request, Product $product, AuditLogger $audit, InventoryService $inventory, UnitConversionService $conversion)
     {
         $this->authorizePermission('products.update');
         $this->authorizeProductBranch($product);
@@ -373,17 +406,30 @@ class ProductController extends Controller
         }
 
         $opening = (float) $request->input('opening_stock', 0);
-        unset($data['opening_stock'], $data['branch_id']);
+        $openingUnit = $request->input('opening_stock_unit', 'base');
+        $sellingUnits = $request->input('selling_units', []);
+        unset($data['opening_stock'], $data['opening_stock_unit'], $data['branch_id'], $data['selling_units']);
+
+        if (empty($data['purchase_unit_id'])) {
+            $data['purchase_unit_id'] = $data['unit_id'] ?? $product->unit_id;
+        }
+        $data['purchase_to_base'] = $data['purchase_to_base'] ?? 1;
+        $data['unit_pricing_mode'] = $data['unit_pricing_mode'] ?? 'automatic';
+
         $product->update($data);
+        $conversion->syncSellingUnits($product->fresh(), is_array($sellingUnits) ? $sellingUnits : [], (int) $product->company_id);
 
         $branchId = $this->currentBranchId();
         abort_unless($branchId, 422, 'Select an active branch before updating stock.');
         $this->assertBranchAccess($branchId);
 
+        $product = $product->fresh(['unit', 'purchaseUnit']);
+        $openingBase = $this->openingToBase($product, $opening, $openingUnit, $conversion);
+
         try {
             $this->ensureBranchStock($product, $branchId);
-            $this->applyOpeningStock($inventory, $product, $branchId, $opening, StockMovement::ADJUSTMENT, 'New opening stock');
-            $this->recordBatch($product, $branchId, $opening);
+            $this->applyOpeningStock($inventory, $product, $branchId, $openingBase, StockMovement::ADJUSTMENT, $this->openingNote($opening, $openingUnit, $product, $conversion));
+            $this->recordBatch($product, $branchId, $openingBase);
         } catch (NegativeStockException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -420,19 +466,25 @@ class ProductController extends Controller
 
         $branchId = $this->currentBranchId();
         $products = Product::query()
-            ->with('tax')
+            ->with(['tax', 'unit', 'purchaseUnit'])
             ->availableAtBranch($branchId)
             ->where('is_active', true)
             ->where(function ($query) use ($q) {
                 $query->where('name', 'like', '%' . $q . '%')
                     ->orWhere('sku', 'like', '%' . $q . '%')
-                    ->orWhere('barcode', 'like', '%' . $q . '%');
+                    ->orWhere('barcode', 'like', '%' . $q . '%')
+                    ->orWhereHas('sellingUnits', function ($units) use ($q) {
+                        $units->where('barcode', 'like', '%' . $q . '%');
+                    });
             })
             ->orderBy('name')
             ->limit(15)
             ->get();
 
         return response()->json($products->map(function (Product $product) use ($branchId) {
+            $conversion = app(UnitConversionService::class);
+            $stock = $product->quantityAtBranch($branchId);
+
             return [
                 'id' => $product->id,
                 'name' => $product->name,
@@ -441,7 +493,10 @@ class ProductController extends Controller
                 'purchase_price' => (float) $product->purchase_price,
                 'selling_price' => (float) $product->selling_price,
                 'tax_rate' => (float) optional($product->tax)->rate,
-                'stock' => $product->quantityAtBranch($branchId),
+                'stock' => $stock,
+                'stock_display' => $conversion->stockDisplay($product, $stock),
+                'purchase_unit' => $conversion->purchaseUnitLabel($product),
+                'purchase_to_base' => $conversion->purchaseFactor($product),
                 'expiry' => optional($product->expiry_date)->format('Y-m-d'),
             ];
         }));
@@ -581,6 +636,12 @@ class ProductController extends Controller
             'unit_id' => ['required', Rule::exists('units', 'id')->where(function ($query) use ($companyId) {
                 $query->where('company_id', $companyId);
             })],
+            'purchase_unit_id' => ['nullable', Rule::exists('units', 'id')->where(function ($query) use ($companyId) {
+                $query->where('company_id', $companyId);
+            })],
+            'purchase_to_base' => 'nullable|numeric|min:0.000001',
+            'unit_pricing_mode' => 'nullable|in:manual,automatic',
+            'base_selling_price' => 'nullable|numeric|min:0',
             'tax_id' => ['required', Rule::exists('taxes', 'id')->where(function ($query) use ($companyId) {
                 $query->where('company_id', $companyId);
             })],
@@ -615,9 +676,38 @@ class ProductController extends Controller
         $data['profit_margin'] = $data['profit_margin'] ?? 0;
         $data['sales_commission'] = $data['sales_commission'] ?? 0;
         $data['reorder_level'] = $data['reorder_level'] ?? 0;
+        $data['purchase_to_base'] = $data['purchase_to_base'] ?? 1;
+        $data['unit_pricing_mode'] = $data['unit_pricing_mode'] ?? 'automatic';
+        if (! isset($data['base_selling_price']) || $data['base_selling_price'] === '' || $data['base_selling_price'] === null) {
+            $data['base_selling_price'] = null;
+        }
         $data['branch_id'] = $this->currentBranchId();
 
         return $data;
+    }
+
+    private function openingToBase(Product $product, float $opening, string $unitMode, UnitConversionService $conversion): float
+    {
+        if ($opening == 0.0) {
+            return 0.0;
+        }
+        if ($unitMode === 'purchase') {
+            return $conversion->toBase($opening, $conversion->purchaseFactor($product));
+        }
+
+        return $conversion->roundQty($opening);
+    }
+
+    private function openingNote(float $entered, string $unitMode, Product $product, UnitConversionService $conversion): string
+    {
+        if ($entered == 0.0) {
+            return 'Opening stock';
+        }
+        $label = $unitMode === 'purchase'
+            ? $conversion->purchaseUnitLabel($product)
+            : $conversion->baseUnitLabel($product);
+
+        return 'Opening stock ' . $conversion->formatQty($entered) . ' ' . $label;
     }
 
     private function authorizeProductBranch(Product $product): void
@@ -681,6 +771,26 @@ class ProductController extends Controller
         }
 
         $inventory->apply($payload);
+    }
+
+    private function soldQtyByProduct(int $branchId, $productIds)
+    {
+        if ($productIds instanceof \Illuminate\Support\Collection) {
+            $productIds = $productIds->all();
+        }
+        $productIds = array_values(array_filter(array_map('intval', (array) $productIds)));
+        if (! $productIds || ! $branchId) {
+            return collect();
+        }
+
+        return StockMovement::query()
+            ->withoutGlobalScope('branch')
+            ->where('branch_id', $branchId)
+            ->whereIn('product_id', $productIds)
+            ->whereIn('type', [StockMovement::POS_SALE, StockMovement::SALE])
+            ->selectRaw('product_id, SUM(quantity_out) as qty')
+            ->groupBy('product_id')
+            ->pluck('qty', 'product_id');
     }
 
     private function recordBatch(Product $product, int $branchId, float $qty): void

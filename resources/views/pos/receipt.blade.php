@@ -114,14 +114,15 @@
         <tbody>
             @foreach($sale->items as $item)
                 @php
-                    $qty = rtrim(rtrim(number_format((float) $item->quantity, 2, '.', ''), '0'), '.');
+                    $qty = rtrim(rtrim(number_format((float) $item->quantity, 4, '.', ''), '0'), '.');
+                    $unitLabel = trim((string) $item->unit_name);
                     $unit = (float) $item->quantity > 0 ? (float) $item->line_total / (float) $item->quantity : (float) $item->unit_price;
                 @endphp
                 <tr>
                     <td colspan="2" class="item-name">{{ $item->name }}</td>
                 </tr>
                 <tr>
-                    <td class="left">{{ $qty }} x {{ number_format($unit, 2) }}</td>
+                    <td class="left">{{ $qty }}{{ $unitLabel !== '' ? ' ' . $unitLabel : '' }} x {{ number_format($unit, 2) }}</td>
                     <td class="total">{{ number_format((float) $item->line_total, 2) }}</td>
                 </tr>
             @endforeach

@@ -29,7 +29,9 @@ class SaleController extends Controller
         $this->authorizePermission('sales.view');
 
         $period = (string) $request->input('period', 'today');
-        [$from, $to] = $this->dateRange($period);
+        $fromInput = $request->input('from_date');
+        $toInput = $request->input('to_date');
+        [$from, $to] = $this->dateRange($period, $fromInput, $toInput);
         $user = auth()->user();
         $branchId = $this->resolveBranchId(
             $request->filled('branch_id') ? (int) $request->input('branch_id') : null
@@ -38,8 +40,11 @@ class SaleController extends Controller
         $sales = Sale::query()
             ->with(['customer', 'cashier', 'branch'])
             ->whereNotIn('status', [Sale::STATUS_HELD, Sale::STATUS_DRAFT])
-            ->when($from && $to, function ($query) use ($from, $to) {
-                $query->whereBetween('sale_date', [$from, $to]);
+            ->when($from, function ($query) use ($from) {
+                $query->where('sale_date', '>=', $from);
+            })
+            ->when($to, function ($query) use ($to) {
+                $query->where('sale_date', '<=', $to);
             })
             ->when($branchId, function ($query) use ($branchId) {
                 $query->where('branch_id', $branchId);
@@ -48,11 +53,23 @@ class SaleController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $countable = $sales->filter(function (Sale $sale) {
+            return $sale->status !== Sale::STATUS_VOIDED;
+        });
+
         return view('sales.index', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'sales.index',
             'sales' => $sales,
+            'salesTotal' => (float) $countable->sum('total'),
+            'salesPaid' => (float) $countable->sum('paid_amount'),
+            'salesBalance' => (float) $countable->sum(function (Sale $sale) {
+                return $sale->remainingBalance();
+            }),
+            'salesCount' => $countable->count(),
             'period' => $period,
             'periodOptions' => $this->periodOptions(),
+            'fromDate' => $from ? $from->format('Y-m-d') : ($fromInput ?: ''),
+            'toDate' => $to ? $to->format('Y-m-d') : ($toInput ?: ''),
             'filterBranchId' => $branchId,
             'canCreate' => $user->hasPermission('pos.view') || $user->hasPermission('sales.create'),
             'canVoid' => $user->hasPermission('sales.void') || $user->hasPermission('pos.void'),
@@ -687,7 +704,11 @@ class SaleController extends Controller
                     continue;
                 }
 
-                $restoreQty = round(max(0, (float) $item->quantity - (float) ($returned[$item->id] ?? 0)), 4);
+                $restoreQty = $item->baseQuantity();
+                $alreadyReturnedSelling = (float) ($returned[$item->id] ?? 0);
+                if ($alreadyReturnedSelling > 0 && (float) $item->quantity > 0) {
+                    $restoreQty = round($item->baseQuantity() * (1 - ($alreadyReturnedSelling / (float) $item->quantity)), 6);
+                }
                 if ($restoreQty <= 0) {
                     continue;
                 }
@@ -699,7 +720,12 @@ class SaleController extends Controller
                     'product_variant_id' => (int) $item->product_variant_id,
                     'type' => StockMovement::SALE_VOID,
                     'quantity_in' => $restoreQty,
-                    'unit_cost' => $item->cost_price,
+                    'unit_cost' => (float) $item->unit_factor > 0
+                        ? round((float) $item->cost_price / (float) $item->unit_factor, 6)
+                        : $item->cost_price,
+                    'unit_name' => $item->unit_name,
+                    'unit_factor' => $item->unit_factor,
+                    'quantity_entered' => max(0, (float) $item->quantity - $alreadyReturnedSelling),
                     'user_id' => auth()->id(),
                     'notes' => 'Void ' . $sale->number,
                     'reference_type' => Sale::class,
@@ -738,10 +764,22 @@ class SaleController extends Controller
     /**
      * @return array{0:?\Illuminate\Support\Carbon,1:?\Illuminate\Support\Carbon}
      */
-    private function dateRange(string $period): array
+    private function dateRange(string $period, $fromDate = null, $toDate = null): array
     {
         $tz = config('app.timezone');
         $now = Carbon::now($tz);
+
+        if ($period === 'custom') {
+            $from = $this->parseDay($fromDate, $tz, true);
+            $to = $this->parseDay($toDate, $tz, false);
+            if ($from && $to && $from->gt($to)) {
+                $swap = $from->copy();
+                $from = $to->copy()->startOfDay();
+                $to = $swap->copy()->endOfDay();
+            }
+
+            return [$from, $to];
+        }
 
         if ($period === 'yesterday') {
             $day = $now->copy()->subDay();
@@ -768,6 +806,21 @@ class SaleController extends Controller
         return [$now->copy()->startOfDay(), $now->copy()->endOfDay()];
     }
 
+    private function parseDay($value, string $tz, bool $start): ?Carbon
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        try {
+            $day = Carbon::parse($value, $tz);
+
+            return $start ? $day->startOfDay() : $day->endOfDay();
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     /**
      * @return array<string, string>
      */
@@ -782,6 +835,7 @@ class SaleController extends Controller
             'last7' => 'Last 7 Days',
             'month' => 'This Month',
             'year' => 'This Year',
+            'custom' => 'Custom range',
             'all' => 'All Dates',
         ];
     }

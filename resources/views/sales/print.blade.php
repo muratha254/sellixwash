@@ -91,7 +91,7 @@
             @foreach($sale->items as $item)
                 <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $item->name }}</td>
+                    <td>{{ $item->displayName() }}</td>
                     <td class="num">{{ rtrim(rtrim(number_format((float) $item->quantity, 4, '.', ''), '0'), '.') }}</td>
                     @unless($hidePrices)
                         <td class="num">{{ $money($item->unit_price) }}</td>

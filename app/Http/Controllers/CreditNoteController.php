@@ -423,14 +423,22 @@ class CreditNoteController extends Controller
                     continue;
                 }
 
+                $factor = (float) (optional($item->saleItem)->unit_factor ?: 1);
+                $qtyBase = round((float) $item->quantity * ($factor > 0 ? $factor : 1), 6);
+                $costEach = (float) (optional($item->saleItem)->cost_price ?? 0);
+                $costPerBase = $factor > 0 ? round($costEach / $factor, 6) : $costEach;
+
                 $inventory->apply([
                     'company_id' => (int) $note->company_id,
                     'branch_id' => (int) $note->branch_id,
                     'product_id' => (int) $item->product_id,
                     'product_variant_id' => (int) ($item->product_variant_id ?: 0),
                     'type' => StockMovement::SALE_RETURN,
-                    'quantity_in' => (float) $item->quantity,
-                    'unit_cost' => optional($item->saleItem)->cost_price,
+                    'quantity_in' => $qtyBase,
+                    'unit_cost' => $costPerBase,
+                    'unit_name' => optional($item->saleItem)->unit_name,
+                    'unit_factor' => $factor,
+                    'quantity_entered' => (float) $item->quantity,
                     'user_id' => auth()->id(),
                     'notes' => 'Credit note ' . $note->number,
                     'reference_type' => CreditNote::class,

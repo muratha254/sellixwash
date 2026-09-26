@@ -618,8 +618,17 @@ class AccountingPoster
         $sale->loadMissing('items.product');
         $total = 0.0;
         foreach ($sale->items as $item) {
-            $cost = (float) ($item->cost_price ?? optional($item->product)->cost_price ?? 0);
-            $total += $cost * (float) $item->quantity;
+            $line = $item->cogsAmount();
+            if ($line <= 0) {
+                $cost = (float) (optional($item->product)->purchase_price ?? 0);
+                $qtyBase = $item->baseQuantity();
+                $factor = (float) (optional($item->product)->purchase_to_base ?? 1);
+                if ($factor <= 0) {
+                    $factor = 1;
+                }
+                $line = $qtyBase * ($cost / $factor);
+            }
+            $total += $line;
         }
 
         return round($total, 2);
@@ -630,9 +639,14 @@ class AccountingPoster
         $note->loadMissing('items.saleItem.product');
         $total = 0.0;
         foreach ($note->items as $item) {
-            $cost = (float) (optional($item->saleItem)->cost_price
-                ?? optional(optional($item->saleItem)->product)->cost_price
-                ?? 0);
+            $saleItem = $item->saleItem;
+            if ($saleItem) {
+                $soldQty = (float) $saleItem->quantity;
+                $ratio = $soldQty > 0 ? ((float) $item->quantity / $soldQty) : 0;
+                $total += $saleItem->cogsAmount() * $ratio;
+                continue;
+            }
+            $cost = (float) (optional(optional($item->saleItem)->product)->purchase_price ?? 0);
             $total += $cost * (float) $item->quantity;
         }
 

@@ -15,13 +15,26 @@
 <div class="sx-acc-card">
     <div class="sx-acc-card-head"><i class="fa fa-file-text-o"></i> Generate Balance Sheet</div>
     <div class="sx-acc-card-body">
-        <form method="get" action="{{ route('accounting.balance-sheet') }}">
+        <form method="get" action="{{ route('accounting.balance-sheet') }}" class="sx-acc-filter">
             <input type="hidden" name="show" value="1">
-            <div class="form-group" style="max-width:360px;">
-                <label>Select Date: <span class="sx-req">*</span></label>
-                <input type="date" name="as_of" class="form-control" value="{{ $asOf }}" required>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label>From Date <span class="sx-req">*</span></label>
+                        <input type="date" name="from" class="form-control" value="{{ $from }}" required>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label>To Date <span class="sx-req">*</span></label>
+                        <input type="date" name="to" class="form-control" value="{{ $to }}" required>
+                    </div>
+                </div>
             </div>
-            <button type="submit" class="btn btn-primary"><i class="fa fa-file-text"></i> Generate</button>
+            <div class="sx-form-actions">
+                <button type="submit" class="btn btn-success">Show <i class="fa fa-filter"></i></button>
+                <a href="{{ route('accounting.balance-sheet') }}" class="btn btn-warning">Refresh</a>
+            </div>
         </form>
     </div>
 </div>
@@ -34,6 +47,7 @@
     <div class="sx-acc-card-body">
         <p class="sx-printed-on">PRINTED ON: {{ now()->format('l, F jS, Y | h:i:s A') }}</p>
         @if($generated && $report)
+            <p><strong>Period:</strong> {{ \Carbon\Carbon::parse($from)->format('d-m-Y') }} to {{ \Carbon\Carbon::parse($to)->format('d-m-Y') }} &nbsp;|&nbsp; <strong>As at:</strong> {{ \Carbon\Carbon::parse($to)->format('d-m-Y') }}</p>
             <table class="table table-bordered sx-report-table">
                 <thead>
                     <tr><th>Account</th><th class="text-right">Amount</th></tr>

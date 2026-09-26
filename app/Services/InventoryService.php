@@ -68,16 +68,18 @@ class InventoryService
                     ->first();
             }
 
-            $qtyIn = round((float) ($payload['quantity_in'] ?? 0), 4);
-            $qtyOut = round((float) ($payload['quantity_out'] ?? 0), 4);
+            $qtyIn = round((float) ($payload['quantity_in'] ?? 0), 6);
+            $qtyOut = round((float) ($payload['quantity_out'] ?? 0), 6);
             $before = (float) $stock->quantity;
-            $after = round($before + $qtyIn - $qtyOut, 4);
+            $after = round($before + $qtyIn - $qtyOut, 6);
 
-            $product = Product::query()->withoutGlobalScope('company')->find($payload['product_id']);
+            $product = Product::query()->withoutGlobalScope('company')->with('unit')->find($payload['product_id']);
 
             $allowNegative = ! empty($payload['allow_negative']) || ($product && $product->allow_negative_stock);
             if ($after < 0 && $product && $product->manage_stock && ! $allowNegative) {
-                throw NegativeStockException::forProduct($product->name, $after);
+                $available = round(max(0, $before), 6);
+                $unitLabel = optional($product->unit)->short_name ?: optional($product->unit)->name ?: 'unit';
+                throw NegativeStockException::available(rtrim(rtrim(number_format($available, 4, '.', ''), '0'), '.') . ' ' . $unitLabel);
             }
 
             if ($qtyIn > 0 && isset($payload['unit_cost']) && $payload['unit_cost'] !== null) {
@@ -102,6 +104,9 @@ class InventoryService
                     'product_id' => $payload['product_id'],
                     'product_variant_id' => $variantId,
                     'type' => $payload['type'],
+                    'unit_name' => $payload['unit_name'] ?? null,
+                    'unit_factor' => $payload['unit_factor'] ?? null,
+                    'quantity_entered' => $payload['quantity_entered'] ?? null,
                     'quantity_in' => $qtyIn,
                     'quantity_out' => $qtyOut,
                     'quantity_before' => $before,
@@ -149,7 +154,7 @@ class InventoryService
             if ($stock) {
                 $stock->quantity = round(
                     (float) $stock->quantity + (float) $movement->quantity_out - (float) $movement->quantity_in,
-                    4
+                    6
                 );
                 $stock->save();
             }

@@ -10,4 +10,9 @@ class NegativeStockException extends RuntimeException
     {
         return new self("Insufficient stock for {$productName}. Resulting quantity would be {$quantityAfter}.");
     }
+
+    public static function available(string $availableLabel): self
+    {
+        return new self('Insufficient stock. Available stock: ' . $availableLabel . '.');
+    }
 }

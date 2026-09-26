@@ -261,18 +261,28 @@ class QuotationController extends Controller
 
                 foreach ($locked->items as $item) {
                     $product = $item->product;
+                    $conversion = app(\App\Services\UnitConversionService::class);
+                    $unit = $product
+                        ? $conversion->resolveSellingUnit($product->loadMissing(['unit', 'purchaseUnit', 'sellingUnits']), null, null)
+                        : ['id' => null, 'name' => 'Unit', 'factor' => 1.0];
+                    $qtyBase = $conversion->toBase($item->quantity, $unit['factor']);
+                    $costEach = $product ? $conversion->costPerSellingUnit($product, $unit['factor']) : 0;
                     SaleItem::query()->create([
                         'company_id' => $companyId,
                         'sale_id' => $sale->id,
                         'product_id' => $item->product_id,
                         'product_variant_id' => (int) ($item->product_variant_id ?: 0),
+                        'product_unit_id' => $unit['id'],
                         'name' => $item->description ?: optional($product)->name ?: 'Item',
                         'sku' => optional($product)->sku,
                         'size' => $item->size,
                         'color' => $item->color,
                         'quantity' => $item->quantity,
+                        'quantity_base' => $qtyBase,
+                        'unit_name' => $unit['name'],
+                        'unit_factor' => $unit['factor'],
                         'unit_price' => $item->unit_price,
-                        'cost_price' => optional($product)->purchase_price ?? 0,
+                        'cost_price' => $costEach,
                         'discount_amount' => $item->discount_amount,
                         'tax_rate' => $item->tax_rate,
                         'tax_amount' => $item->tax_amount,
@@ -286,7 +296,11 @@ class QuotationController extends Controller
                             'product_id' => $product->id,
                             'product_variant_id' => (int) ($item->product_variant_id ?: 0),
                             'type' => StockMovement::SALE,
-                            'quantity_out' => (float) $item->quantity,
+                            'quantity_out' => $qtyBase,
+                            'unit_cost' => $conversion->costPerBase($product),
+                            'unit_name' => $unit['name'],
+                            'unit_factor' => $unit['factor'],
+                            'quantity_entered' => (float) $item->quantity,
                             'unit_cost' => (float) ($product->purchase_price ?? 0),
                             'user_id' => auth()->id(),
                             'notes' => 'Invoice from quotation ' . $locked->number,

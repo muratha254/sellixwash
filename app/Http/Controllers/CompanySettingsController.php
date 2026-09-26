@@ -55,6 +55,10 @@ class CompanySettingsController extends Controller
                 'sales_round_off' => 'required|in:Yes,No',
                 'sales_invoice_terms' => 'nullable|string|max:2000',
                 'sales_default_payment' => 'required|string|max:64',
+                'multi_unit_selling' => 'required|in:Yes,No',
+                'allow_fractional_qty' => 'required|in:Yes,No',
+                'stock_display_mode' => 'required|in:base,purchase,both',
+                'default_unit_pricing_mode' => 'required|in:manual,automatic',
             ]), 'site_sales');
 
             return redirect()->route('settings.general', ['tab' => 'sales'])->with('success', 'Sales settings saved.');
@@ -329,6 +333,10 @@ class CompanySettingsController extends Controller
             'sales_round_off' => 'No',
             'sales_invoice_terms' => '',
             'sales_default_payment' => 'Cash',
+            'multi_unit_selling' => 'Yes',
+            'allow_fractional_qty' => 'Yes',
+            'stock_display_mode' => 'both',
+            'default_unit_pricing_mode' => 'automatic',
             'invoice_prefix' => 'INV-',
             'receipt_prefix' => 'RCP-',
             'quotation_prefix' => 'QT-',

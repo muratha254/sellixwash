@@ -79,7 +79,7 @@
                 @foreach($sale->items as $item)
                     <tr>
                         <td>{{ $loop->iteration }}</td>
-                        <td>{{ $item->name ?: optional($item->product)->name }}</td>
+                        <td>{{ $item->displayName() }}</td>
                         <td>{{ rtrim(rtrim(number_format((float) $item->quantity, 4), '0'), '.') }}</td>
                         <td>{{ number_format((float) $item->unit_price, 2) }}</td>
                         <td>{{ number_format((float) $item->discount_amount, 2) }}</td>

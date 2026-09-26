@@ -44,6 +44,8 @@ class PurchaseReturnService
                 'returned' => $already,
                 'available' => $available,
                 'unit_cost' => (float) $item->unit_cost,
+                'unit_factor' => (float) ($item->unit_factor ?: 1),
+                'unit_name' => $item->unit_name,
             ];
         })->filter(function ($item) {
             return $item['available'] > 0;
@@ -81,6 +83,8 @@ class PurchaseReturnService
                 'quantity' => $qty,
                 'unit_cost' => (float) $item['unit_cost'],
                 'line_total' => round($qty * (float) $item['unit_cost'], 2),
+                'unit_factor' => (float) ($item['unit_factor'] ?: 1),
+                'unit_name' => $item['unit_name'] ?? null,
             ];
         }
 
@@ -104,18 +108,27 @@ class PurchaseReturnService
             ]);
 
             foreach ($lines as $line) {
-                PurchaseReturnItem::query()->create(array_merge($line, [
+                $create = $line;
+                unset($create['unit_factor'], $create['unit_name']);
+                PurchaseReturnItem::query()->create(array_merge($create, [
                     'company_id' => $purchase->company_id,
                     'purchase_return_id' => $return->id,
                 ]));
+
+                $factor = (float) ($line['unit_factor'] ?: 1);
+                $qtyBase = round((float) $line['quantity'] * ($factor > 0 ? $factor : 1), 6);
+                $costPerBase = $factor > 0 ? round((float) $line['unit_cost'] / $factor, 6) : (float) $line['unit_cost'];
 
                 $this->inventory->apply([
                     'company_id' => $purchase->company_id,
                     'branch_id' => $purchase->branch_id,
                     'product_id' => $line['product_id'],
                     'type' => StockMovement::PURCHASE_RETURN,
-                    'quantity_out' => $line['quantity'],
-                    'unit_cost' => $line['unit_cost'],
+                    'quantity_out' => $qtyBase,
+                    'unit_cost' => $costPerBase,
+                    'unit_name' => $line['unit_name'] ?? null,
+                    'unit_factor' => $factor,
+                    'quantity_entered' => $line['quantity'],
                     'user_id' => auth()->id(),
                     'notes' => 'Debit note / purchase return ' . $return->number,
                     'reference_type' => PurchaseReturn::class,

@@ -18,6 +18,17 @@
         return $currencyCode . ' ' . number_format((float) $amount, 2);
     };
     $currentBranch = $branch->name ?? 'MAIN';
+    $remainingDisplay = $product->manage_stock
+        ? $conversion->stockDisplay($product, $quantity)
+        : '—';
+    $soldDisplay = $product->manage_stock
+        ? $conversion->stockDisplay($product, $soldQty ?? 0)
+        : '—';
+    $basePrice = $conversion->pricePerBase($product);
+    $packPrice = $conversion->packSellingPrice($product);
+    $qtyFmt = function ($qty) use ($conversion) {
+        return $conversion->formatQty($qty);
+    };
 @endphp
 
 <div class="sx-profile-card">
@@ -36,12 +47,16 @@
             <div class="sx-info-grid">
                 <div><span>Name:</span> <strong>{{ $product->name }}</strong></div>
                 <div><span>Code:</span> <strong>{{ $product->item_code }}</strong></div>
-                <div><span>Unit:</span> <strong>{{ strtoupper(optional($product->unit)->name ?: '-') }}</strong></div>
+                <div><span>Unit:</span> <strong>{{ optional($product->unit)->short_name ?: optional($product->unit)->name ?: '-' }}</strong></div>
+                <div><span>Purchase unit:</span> <strong>{{ optional($product->purchaseUnit)->short_name ?: optional($product->unit)->short_name ?: '-' }}</strong></div>
                 <div><span>Brand:</span> <strong>{{ optional($product->brand)->name ?: '-' }}</strong></div>
-                <div><span>Active Price:</span> <strong>{{ $money($product->selling_price) }}</strong></div>
                 <div><span>Category:</span> <strong>{{ optional($product->category)->name ?: '-' }}</strong></div>
+                <div><span>Pack price:</span> <strong>{{ $money($packPrice) }}</strong></div>
+                <div><span>Price / {{ optional($product->unit)->short_name ?: 'unit' }}:</span> <strong>{{ $money($basePrice) }}</strong></div>
+                <div><span>Remaining:</span> <strong>{{ $remainingDisplay }}</strong></div>
+                <div><span>Sold:</span> <strong>{{ $soldDisplay }}</strong></div>
                 <div><span>Alert Qty:</span> <strong>{{ (float) $product->reorder_level == (int) $product->reorder_level ? (int) $product->reorder_level : $product->reorder_level }}</strong></div>
-                <div><span>Tax Type:</span> <strong>{{ $product->tax_inclusive ? 'Inclusive' : 'Exclusive' }}</strong></div>
+                <div><span>Tax Type:</span> <strong>{{ $product->taxLabel() }}</strong></div>
                 <div><span>Expiry Date:</span> <strong>{{ optional($product->expiry_date)->format('d-m-Y') ?: '-' }}</strong></div>
                 <div class="sx-info-wide"><span>Description:</span> <strong>{{ $product->description ?: '-' }}</strong></div>
             </div>
@@ -56,6 +71,52 @@
                 @endif
             </div>
         </div>
+    </div>
+</div>
+
+<div class="sx-profile-section">
+    <div class="sx-ribbon">Item movement</div>
+    <div class="table-responsive">
+        <table class="table table-bordered sx-cyan-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Action</th>
+                    <th>Reference</th>
+                    <th>Sold / entered</th>
+                    <th class="text-right">In</th>
+                    <th class="text-right">Out</th>
+                    <th class="text-right">Balance</th>
+                    <th>User</th>
+                    <th>Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($movements as $movement)
+                    <tr>
+                        <td>{{ optional($movement->occurred_at)->format('d-m-Y H:i') }}</td>
+                        <td>{{ $movement->typeLabel() }}</td>
+                        <td>{{ $movement->reference_number ?: '-' }}</td>
+                        <td>
+                            @if($movement->quantity_entered !== null && $movement->unit_name)
+                                {{ $qtyFmt($movement->quantity_entered) }} {{ $movement->unit_name }}
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="text-right">{{ (float) $movement->quantity_in > 0 ? $qtyFmt($movement->quantity_in) : '—' }}</td>
+                        <td class="text-right">{{ (float) $movement->quantity_out > 0 ? $qtyFmt($movement->quantity_out) : '—' }}</td>
+                        <td class="text-right">{{ $conversion->stockDisplay($product, (float) $movement->quantity_after) }}</td>
+                        <td>{{ optional($movement->user)->name ?: '-' }}</td>
+                        <td>{{ $movement->notes ?: '-' }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="9" class="sx-none-found">No stock movement recorded for this item at the active branch.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -90,8 +151,8 @@
                         <td>{{ number_format((float) $batch->retail_price, 2) }}</td>
                         <td>{{ number_format((float) $batch->wholesale_price, 2) }}</td>
                         <td>{{ number_format((float) $batch->promo_price, 2) }}</td>
-                        <td>{{ (float) $batch->stocked_qty == (int) $batch->stocked_qty ? (int) $batch->stocked_qty : $batch->stocked_qty }}</td>
-                        <td>{{ (float) $batch->balance_qty == (int) $batch->balance_qty ? (int) $batch->balance_qty : $batch->balance_qty }}</td>
+                        <td>{{ $conversion->stockDisplay($product, (float) $batch->stocked_qty, 'base') }}</td>
+                        <td>{{ $batches->count() === 1 ? $remainingDisplay : $conversion->stockDisplay($product, (float) $batch->balance_qty, 'base') }}</td>
                         <td>
                             @if($batch->is_active)
                                 <span class="label label-success">Active</span>

@@ -112,7 +112,7 @@
                             <td>{{ $product->name }}</td>
                             <td>{{ optional($product->category)->name }}</td>
                             <td>{{ optional($product->unit)->short_name }}</td>
-                            <td data-order="{{ $qty }}">{{ $fmtQty($qty) }}</td>
+                            <td data-order="{{ $qty }}">{{ isset($conversion) ? $conversion->stockDisplay($product, $qty) : $fmtQty($qty) }}</td>
                             <td data-order="{{ $reorder }}">{{ $fmtQty($reorder) }}</td>
                             @if($canViewCost)
                                 <td data-order="{{ (float) $product->purchase_price }}">{{ number_format((float) $product->purchase_price, 2) }}</td>
