@@ -33,6 +33,16 @@ class UnitConversionService
         return $this->roundQty((float) $quantity * $factor);
     }
 
+    public function fromBase($baseQty, $factor): float
+    {
+        $factor = (float) $factor;
+        if ($factor <= 0) {
+            $factor = 1.0;
+        }
+
+        return $this->roundQty((float) $baseQty / $factor);
+    }
+
     public function purchaseFactor(Product $product): float
     {
         $factor = (float) ($product->purchase_to_base ?? 1);
@@ -76,6 +86,32 @@ class UnitConversionService
         }
 
         return round((float) $product->selling_price / $factor, 4);
+    }
+
+    public function wholesalePerBase(Product $product): float
+    {
+        if ($product->base_wholesale_price !== null && (float) $product->base_wholesale_price > 0) {
+            return round((float) $product->base_wholesale_price, 4);
+        }
+
+        $factor = $this->purchaseFactor($product);
+        $pack = (float) $product->wholesale_price;
+        if ($factor == 1.0) {
+            return round($pack, 4);
+        }
+
+        return round($pack / $factor, 4);
+    }
+
+    public function wholesaleForFactor(Product $product, $factorToBase): float
+    {
+        $factor = $this->positiveFactor($factorToBase);
+        $packFactor = $this->purchaseFactor($product);
+        if ($this->hasPackaging($product) && abs($factor - $packFactor) < 0.0000001) {
+            return round((float) $product->wholesale_price, 4);
+        }
+
+        return round($this->wholesalePerBase($product) * $factor, 4);
     }
 
     public function packSellingPrice(Product $product): float
@@ -213,6 +249,7 @@ class UnitConversionService
                 'name' => $this->purchaseUnitLabel($product),
                 'factor' => $this->purchaseFactor($product),
                 'selling_price' => $this->packSellingPrice($product),
+                'wholesale_price' => round((float) $product->wholesale_price, 4),
                 'barcode' => $product->barcode,
                 'is_default' => true,
             ];
@@ -222,6 +259,7 @@ class UnitConversionService
                 'name' => $this->baseUnitLabel($product),
                 'factor' => 1.0,
                 'selling_price' => $this->pricePerBase($product),
+                'wholesale_price' => $this->wholesalePerBase($product),
                 'barcode' => null,
                 'is_default' => false,
             ];
@@ -232,6 +270,7 @@ class UnitConversionService
                 'name' => $this->baseUnitLabel($product),
                 'factor' => 1.0,
                 'selling_price' => (float) $product->selling_price,
+                'wholesale_price' => round((float) $product->wholesale_price, 4),
                 'barcode' => $product->barcode,
                 'is_default' => true,
             ];
@@ -260,6 +299,7 @@ class UnitConversionService
                 'name' => $unit->name,
                 'factor' => $factor,
                 'selling_price' => $this->sellingPrice($product, $unit),
+                'wholesale_price' => $this->wholesaleForFactor($product, $factor),
                 'barcode' => $unit->barcode,
                 'is_default' => false,
             ];

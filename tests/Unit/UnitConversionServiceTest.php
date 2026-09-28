@@ -78,12 +78,14 @@ class UnitConversionServiceTest extends TestCase
         $svc = new UnitConversionService();
         $product = new Product([
             'selling_price' => 4500,
+            'wholesale_price' => 3600,
             'purchase_to_base' => 90,
             'purchase_unit_id' => 2,
             'unit_id' => 1,
             'unit_pricing_mode' => 'automatic',
         ]);
         $this->assertEquals(50.0, $svc->pricePerBase($product));
+        $this->assertEquals(40.0, $svc->wholesalePerBase($product));
         $this->assertEquals(50.0, $svc->pricePerBase($product) * 1);
         $this->assertEquals(1000.0, round($svc->pricePerBase($product) * 20, 2));
         $this->assertEquals(25.0, round($svc->pricePerBase($product) * 0.5, 2));
@@ -94,11 +96,16 @@ class UnitConversionServiceTest extends TestCase
         $svc = new UnitConversionService();
         $product = new Product([
             'selling_price' => 4500,
+            'wholesale_price' => 3600,
             'purchase_to_base' => 90,
             'purchase_unit_id' => 2,
             'unit_id' => 1,
             'base_selling_price' => 55,
+            'base_wholesale_price' => 42,
         ]);
         $this->assertEquals(55.0, $svc->pricePerBase($product));
+        $this->assertEquals(42.0, $svc->wholesalePerBase($product));
+        $this->assertEquals(3600.0, $svc->wholesaleForFactor($product, 90));
+        $this->assertEquals(42.0, $svc->wholesaleForFactor($product, 1));
     }
 }

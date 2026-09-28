@@ -411,6 +411,8 @@ class PosController extends Controller
             'items.*.sell_as' => 'nullable|string|max:32',
             'items.*.quantity' => 'required|numeric|min:0.0001',
             'items.*.apply_tax' => 'nullable',
+            'items.*.unit_price' => 'nullable|numeric|min:0',
+            'items.*.price_type' => 'nullable|in:R,W',
         ]);
     }
 
@@ -425,6 +427,52 @@ class PosController extends Controller
         }
 
         return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    private function postedUnitPrice(array $row): ?float
+    {
+        if (! array_key_exists('unit_price', $row) || $row['unit_price'] === null || $row['unit_price'] === '') {
+            return null;
+        }
+
+        return round((float) $row['unit_price'], 4);
+    }
+
+    private function lineUnitPrice(Product $product, array $unit, array $payload, array $row): float
+    {
+        $posted = $this->postedUnitPrice($row);
+        if ($posted !== null) {
+            $inclusive = (bool) $payload['tax_inclusive'];
+            $rate = (float) $payload['tax_rate'];
+            if (! $inclusive && $rate > 0) {
+                return round($posted / (1 + $rate / 100), 4);
+            }
+
+            return $posted;
+        }
+        if (($row['price_type'] ?? 'R') === 'W') {
+            $conversion = app(UnitConversionService::class);
+            $wholesale = $conversion->wholesaleForFactor($product, $unit['factor'] ?? 1);
+            if ($wholesale > 0) {
+                return $wholesale;
+            }
+        }
+
+        return (float) $unit['selling_price'];
+    }
+
+    private function lineDisplayPrice(Product $product, array $unit, array $payload, array $row, bool $inclusive, float $rate): float
+    {
+        $posted = $this->postedUnitPrice($row);
+        if ($posted !== null) {
+            return round($posted, 4);
+        }
+        $unitPrice = $this->lineUnitPrice($product, $unit, $payload, $row);
+        if ($inclusive || $rate <= 0) {
+            return round($unitPrice, 4);
+        }
+
+        return round($unitPrice * (1 + $rate / 100), 2);
     }
 
     private function writeSale(array $data, DocumentNumberService $numbers, string $status, float $payAmount, ?InventoryService $inventory): Sale
@@ -457,11 +505,11 @@ class PosController extends Controller
             $payload = $this->productPayload($product, $branchId, $unit);
             $qty = (float) $row['quantity'];
             $qtyBase = $conversion->toBase($qty, $unit['factor']);
-            $unitPrice = (float) $unit['selling_price'];
             $rate = (float) $payload['tax_rate'];
             $inclusive = (bool) $payload['tax_inclusive'];
             $applyTax = $this->itemAppliesTax($row);
-            $displayPrice = (float) $payload['price'];
+            $unitPrice = $this->lineUnitPrice($product, $unit, $payload, $row);
+            $displayPrice = $this->lineDisplayPrice($product, $unit, $payload, $row, $inclusive, $rate);
             if (! $applyTax) {
                 $rate = 0.0;
             }
@@ -620,7 +668,11 @@ class PosController extends Controller
                 $multiUnit ? ($row['sell_as'] ?? null) : 'base'
             );
             $payload = $this->productPayload($product, $branchId, $unit);
-            $subtotal += $payload['price'] * (float) $row['quantity'];
+            $qty = (float) $row['quantity'];
+            $inclusive = (bool) $payload['tax_inclusive'];
+            $rate = (float) $payload['tax_rate'];
+            $displayPrice = $this->lineDisplayPrice($product, $unit, $payload, $row, $inclusive, $rate);
+            $subtotal += round($displayPrice * $qty, 2);
         }
         $discount = DiscountCalculator::money(
             $data['discount_type'] ?? 'fixed',
@@ -694,6 +746,7 @@ class PosController extends Controller
         $multiUnit = $settings->get($companyId, 'multi_unit_selling', 'Yes') !== 'No';
         $units = $multiUnit ? $conversion->sellingUnitPayloads($product) : [[
             'id' => null,
+            'key' => 'base',
             'name' => optional($product->unit)->name ?: 'Unit',
             'factor' => 1.0,
             'selling_price' => (float) $product->selling_price,
@@ -728,7 +781,7 @@ class PosController extends Controller
             'sku' => $product->sku,
             'barcode' => $product->barcode,
             'selling_price' => $selling,
-            'wholesale_price' => (float) $product->wholesale_price,
+            'wholesale_price' => (float) ($unit['wholesale_price'] ?? $product->wholesale_price),
             'price' => $price,
             'tax_rate' => $rate,
             'tax_amount' => $taxAmount,
@@ -742,7 +795,6 @@ class PosController extends Controller
             'unit_factor' => $unit['factor'] ?? 1,
             'sell_as' => $unit['key'] ?? 'base',
             'packaging' => $conversion->hasPackaging($product),
-            'price_per_base' => $conversion->pricePerBase($product),
             'selling_units' => $units,
             'multi_unit' => $multiUnit && count($units) > 1,
         ];

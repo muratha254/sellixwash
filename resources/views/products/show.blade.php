@@ -26,6 +26,11 @@
         : '—';
     $basePrice = $conversion->pricePerBase($product);
     $packPrice = $conversion->packSellingPrice($product);
+    $packWholesale = (float) $product->wholesale_price;
+    $baseWholesale = $conversion->wholesalePerBase($product);
+    $hasPackaging = $conversion->hasPackaging($product);
+    $baseUnit = optional($product->unit)->short_name ?: optional($product->unit)->name ?: 'unit';
+    $packUnit = optional($product->purchaseUnit)->short_name ?: optional($product->purchaseUnit)->name ?: $baseUnit;
     $qtyFmt = function ($qty) use ($conversion) {
         return $conversion->formatQty($qty);
     };
@@ -51,8 +56,15 @@
                 <div><span>Purchase unit:</span> <strong>{{ optional($product->purchaseUnit)->short_name ?: optional($product->unit)->short_name ?: '-' }}</strong></div>
                 <div><span>Brand:</span> <strong>{{ optional($product->brand)->name ?: '-' }}</strong></div>
                 <div><span>Category:</span> <strong>{{ optional($product->category)->name ?: '-' }}</strong></div>
-                <div><span>Pack price:</span> <strong>{{ $money($packPrice) }}</strong></div>
-                <div><span>Price / {{ optional($product->unit)->short_name ?: 'unit' }}:</span> <strong>{{ $money($basePrice) }}</strong></div>
+                @if($hasPackaging)
+                    <div><span>Selling ({{ $packUnit }}):</span> <strong>{{ $money($packPrice) }}</strong></div>
+                    <div><span>Selling / {{ $baseUnit }}:</span> <strong>{{ $money($basePrice) }}</strong></div>
+                    <div><span>Wholesale ({{ $packUnit }}):</span> <strong>{{ $money($packWholesale) }}</strong></div>
+                    <div><span>Wholesale / {{ $baseUnit }}:</span> <strong>{{ $money($baseWholesale) }}</strong></div>
+                @else
+                    <div><span>Selling price:</span> <strong>{{ $money($packPrice) }}</strong></div>
+                    <div><span>Wholesale price:</span> <strong>{{ $money($packWholesale) }}</strong></div>
+                @endif
                 <div><span>Remaining:</span> <strong>{{ $remainingDisplay }}</strong></div>
                 <div><span>Sold:</span> <strong>{{ $soldDisplay }}</strong></div>
                 <div><span>Alert Qty:</span> <strong>{{ (float) $product->reorder_level == (int) $product->reorder_level ? (int) $product->reorder_level : $product->reorder_level }}</strong></div>

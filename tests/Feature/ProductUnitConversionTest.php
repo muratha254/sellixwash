@@ -32,6 +32,89 @@ class ProductUnitConversionTest extends TestCase
         $this->assertEquals(900.0, $this->stockQty(null, $this->feed->id));
     }
 
+    public function test_creating_item_converts_opening_bags_to_base_kg(): void
+    {
+        $category = \App\Models\ProductCategory::query()->create([
+            'company_id' => $this->company->id,
+            'name' => 'Feeds',
+            'is_active' => true,
+        ]);
+        $tax = \App\Models\Tax::query()->create([
+            'company_id' => $this->company->id,
+            'name' => 'VAT',
+            'rate' => 16,
+            'is_inclusive' => true,
+            'is_active' => true,
+        ]);
+        $kg = Unit::query()->where('short_name', 'KG')->first();
+        $bag = Unit::query()->where('short_name', 'Bag')->first();
+
+        $this->actingAsAdmin()->post(route('products.store'), [
+            'name' => 'Dairy Meal Create',
+            'category_id' => $category->id,
+            'unit_id' => $kg->id,
+            'purchase_unit_id' => $bag->id,
+            'purchase_to_base' => 90,
+            'tax_id' => $tax->id,
+            'purchase_price' => 3500,
+            'selling_price' => 4500,
+            'manage_stock' => '1',
+            'for_sale' => '1',
+            'opening_stock' => 10,
+        ])->assertRedirect(route('products.index'));
+
+        $created = Product::query()->where('name', 'Dairy Meal Create')->firstOrFail();
+        $this->assertEquals(90.0, (float) $created->purchase_to_base);
+        $this->assertEquals(900.0, $this->stockQty(null, $created->id));
+    }
+
+    public function test_edit_loads_opening_stock_and_unchanged_save_does_not_add_again(): void
+    {
+        $category = \App\Models\ProductCategory::query()->create([
+            'company_id' => $this->company->id,
+            'name' => 'Feeds Edit',
+            'is_active' => true,
+        ]);
+        $tax = \App\Models\Tax::query()->create([
+            'company_id' => $this->company->id,
+            'name' => 'VAT Edit',
+            'rate' => 16,
+            'is_inclusive' => true,
+            'is_active' => true,
+        ]);
+        $kg = Unit::query()->where('short_name', 'KG')->first();
+        $bag = Unit::query()->where('short_name', 'Bag')->first();
+        $payload = [
+            'name' => 'Dairy Meal Edit Stock',
+            'category_id' => $category->id,
+            'unit_id' => $kg->id,
+            'purchase_unit_id' => $bag->id,
+            'purchase_to_base' => 90,
+            'tax_id' => $tax->id,
+            'purchase_price' => 3500,
+            'selling_price' => 4500,
+            'wholesale_price' => 3600,
+            'manage_stock' => '1',
+            'for_sale' => '1',
+            'opening_stock' => 10,
+            'opening_stock_unit' => 'purchase',
+        ];
+
+        $this->actingAsAdmin()->post(route('products.store'), $payload)->assertRedirect(route('products.index'));
+        $created = Product::query()->where('name', 'Dairy Meal Edit Stock')->firstOrFail();
+
+        $edit = $this->actingAsAdmin()->get(route('products.edit', $created));
+        $edit->assertOk();
+        $this->assertMatchesRegularExpression('/id="opening_stock"[^>]*value="10"/', $edit->getContent());
+
+        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('products.index'));
+        $this->assertEquals(900.0, $this->stockQty(null, $created->id));
+
+        $payload['opening_stock'] = 11;
+        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('products.index'));
+        $this->assertEquals(990.0, $this->stockQty(null, $created->id));
+    }
+
     public function test_sell_ten_kg_is_five_hundred_and_deducts_ten(): void
     {
         $response = $this->posOrder([[
@@ -204,10 +287,19 @@ class ProductUnitConversionTest extends TestCase
             ->assertSee('Sold')
             ->assertSee('Remaining');
 
+        $this->feed->update(['wholesale_price' => 3600, 'base_selling_price' => 50]);
         $this->actingAsAdmin()
             ->get(route('products.show', $this->feed))
             ->assertOk()
             ->assertSee('Dairy Meal')
+            ->assertSee('Selling (Bag)')
+            ->assertSee('Selling / KG')
+            ->assertSee('4,500.00')
+            ->assertSee('50.00')
+            ->assertSee('Wholesale (Bag)')
+            ->assertSee('Wholesale / KG')
+            ->assertSee('3,600.00')
+            ->assertSee('40.00')
             ->assertSee('Item movement')
             ->assertSee('POS sale')
             ->assertSee('890');

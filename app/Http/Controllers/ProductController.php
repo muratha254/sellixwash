@@ -106,7 +106,7 @@ class ProductController extends Controller
         }
 
         $opening = (float) $request->input('opening_stock', 0);
-        $openingUnit = $request->input('opening_stock_unit', 'base');
+        $openingUnit = $this->openingUnitMode($request);
         $sellingUnits = $request->input('selling_units', []);
         unset($data['opening_stock'], $data['opening_stock_unit'], $data['branch_id'], $data['selling_units']);
 
@@ -372,10 +372,16 @@ class ProductController extends Controller
         $this->authorizePermission('products.update');
         $this->authorizeProductBranch($product);
 
+        $product->load(['sellingUnits', 'purchaseUnit', 'unit']);
+        $conversion = app(UnitConversionService::class);
+        $branchId = $this->currentBranchId();
+        $currentBase = $branchId ? $product->quantityAtBranch($branchId) : 0.0;
+
         return view('products.form', array_merge(fleet_shared_view_data(), $this->catalogLookups(), [
             'activeMenu' => 'products.index',
-            'selectedBranchId' => $this->currentBranchId(),
-            'product' => $product->load(['sellingUnits', 'purchaseUnit']),
+            'selectedBranchId' => $branchId,
+            'product' => $product,
+            'openingStock' => $this->openingDisplayQty($product, $currentBase, $conversion),
         ]));
     }
 
@@ -406,7 +412,7 @@ class ProductController extends Controller
         }
 
         $opening = (float) $request->input('opening_stock', 0);
-        $openingUnit = $request->input('opening_stock_unit', 'base');
+        $openingUnit = $this->openingUnitMode($request);
         $sellingUnits = $request->input('selling_units', []);
         unset($data['opening_stock'], $data['opening_stock_unit'], $data['branch_id'], $data['selling_units']);
 
@@ -424,12 +430,14 @@ class ProductController extends Controller
         $this->assertBranchAccess($branchId);
 
         $product = $product->fresh(['unit', 'purchaseUnit']);
-        $openingBase = $this->openingToBase($product, $opening, $openingUnit, $conversion);
+        $desiredBase = $this->openingToBase($product, $opening, $openingUnit, $conversion);
+        $currentBase = $product->quantityAtBranch($branchId);
+        $delta = $conversion->roundQty($desiredBase - $currentBase);
 
         try {
             $this->ensureBranchStock($product, $branchId);
-            $this->applyOpeningStock($inventory, $product, $branchId, $openingBase, StockMovement::ADJUSTMENT, $this->openingNote($opening, $openingUnit, $product, $conversion));
-            $this->recordBatch($product, $branchId, $openingBase);
+            $this->applyOpeningStock($inventory, $product, $branchId, $delta, StockMovement::ADJUSTMENT, $this->openingNote($opening, $openingUnit, $product, $conversion));
+            $this->recordBatch($product, $branchId, $delta);
         } catch (NegativeStockException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -642,6 +650,7 @@ class ProductController extends Controller
             'purchase_to_base' => 'nullable|numeric|min:0.000001',
             'unit_pricing_mode' => 'nullable|in:manual,automatic',
             'base_selling_price' => 'nullable|numeric|min:0',
+            'base_wholesale_price' => 'nullable|numeric|min:0',
             'tax_id' => ['required', Rule::exists('taxes', 'id')->where(function ($query) use ($companyId) {
                 $query->where('company_id', $companyId);
             })],
@@ -663,6 +672,7 @@ class ProductController extends Controller
             'tax_inclusive' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
             'opening_stock' => 'nullable|numeric',
+            'opening_stock_unit' => 'nullable|in:base,purchase',
         ]);
 
         $data['manage_stock'] = $request->boolean('manage_stock');
@@ -681,9 +691,31 @@ class ProductController extends Controller
         if (! isset($data['base_selling_price']) || $data['base_selling_price'] === '' || $data['base_selling_price'] === null) {
             $data['base_selling_price'] = null;
         }
+        if (! isset($data['base_wholesale_price']) || $data['base_wholesale_price'] === '' || $data['base_wholesale_price'] === null) {
+            $data['base_wholesale_price'] = null;
+        }
         $data['branch_id'] = $this->currentBranchId();
 
         return $data;
+    }
+
+    private function openingUnitMode(Request $request): string
+    {
+        return $request->input('opening_stock_unit', 'purchase') === 'base' ? 'base' : 'purchase';
+    }
+
+    private function openingDisplayQty(Product $product, float $baseQty, UnitConversionService $conversion): string
+    {
+        if (! $product->manage_stock) {
+            return '';
+        }
+        if ($conversion->hasPackaging($product)) {
+            $qty = $conversion->fromBase($baseQty, $conversion->purchaseFactor($product));
+        } else {
+            $qty = $conversion->roundQty($baseQty);
+        }
+
+        return $conversion->formatQty($qty);
     }
 
     private function openingToBase(Product $product, float $opening, string $unitMode, UnitConversionService $conversion): float
@@ -691,11 +723,11 @@ class ProductController extends Controller
         if ($opening == 0.0) {
             return 0.0;
         }
-        if ($unitMode === 'purchase') {
-            return $conversion->toBase($opening, $conversion->purchaseFactor($product));
+        if ($unitMode === 'base') {
+            return $conversion->roundQty($opening);
         }
 
-        return $conversion->roundQty($opening);
+        return $conversion->toBase($opening, $conversion->purchaseFactor($product));
     }
 
     private function openingNote(float $entered, string $unitMode, Product $product, UnitConversionService $conversion): string

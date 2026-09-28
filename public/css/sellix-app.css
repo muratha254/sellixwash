@@ -3017,6 +3017,13 @@ body.pos-body {
     line-height: 1.25;
 }
 
+.pos-tile-price {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #333;
+}
+
 .pos-unit-chips {
     display: flex;
     flex-wrap: wrap;

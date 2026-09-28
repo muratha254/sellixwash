@@ -460,7 +460,7 @@
                 unit_name: unit.name || '',
                 name: item.name,
                 price: price,
-                wholesale_price: item.wholesale_price || 0,
+                wholesale_price: unit.wholesale_price != null ? unit.wholesale_price : (item.wholesale_price || 0),
                 tax_inclusive: inclusive,
                 tax_rate: rate,
                 tax_amount: taxAmount,
@@ -481,7 +481,7 @@
         var units = item.selling_units || [];
         var html = '';
         units.forEach(function (u) {
-            html += '<option value="' + escapeHtml(u.key || '') + '">' + escapeHtml(u.name) + ' — ' + money(u.selling_price) + '</option>';
+            html += '<option value="' + escapeHtml(u.key || '') + '">' + escapeHtml(u.name) + '</option>';
         });
         $('#sx-sell-as').html(html);
         if (presetKey) $('#sx-sell-as').val(presetKey);
@@ -528,7 +528,15 @@
             discount_value: discountValue,
             discount_amount: totals().discount,
             items: cart.map(function (row) {
-                return { product_id: row.id, product_unit_id: row.product_unit_id || null, sell_as: row.sell_as || null, quantity: row.quantity, apply_tax: row.apply_tax === false ? 0 : 1 };
+                return {
+                    product_id: row.id,
+                    product_unit_id: row.product_unit_id || null,
+                    sell_as: row.sell_as || null,
+                    quantity: row.quantity,
+                    apply_tax: row.apply_tax === false ? 0 : 1,
+                    unit_price: linePrice(row),
+                    price_type: row.type || 'R'
+                };
             })
         };
     }
@@ -582,13 +590,7 @@
                         tiles += '<span class="pos-no-photo"><i class="fa fa-camera"></i></span>';
                     }
                     tiles += '</div><div class="pos-tile-name">' + escapeHtml(item.name) + '</div>';
-                    if (item.packaging && item.selling_units && item.selling_units.length) {
-                        tiles += '<div class="pos-unit-chips">';
-                        item.selling_units.filter(function (u) { return u.key === 'purchase' || u.key === 'base'; }).forEach(function (u) {
-                            tiles += '<span class="pos-unit-chip" data-unit-key="' + escapeHtml(u.key) + '">' + escapeHtml(u.name) + '<em>' + money(u.selling_price) + '</em></span>';
-                        });
-                        tiles += '</div>';
-                    }
+                    tiles += '<div class="pos-tile-price">' + money(item.price) + '</div>';
                     tiles += '</button>';
                 });
                 $('#sx-pos-grid').html(tiles || '<div class="pos-empty">No items</div>');
@@ -696,15 +698,7 @@
                 var html = '';
                 items.forEach(function (item) {
                     html += '<button type="button" class="pos-search-item" data-item=\'' + JSON.stringify(item).replace(/'/g, '&#39;') + '\'><strong>' + escapeHtml(item.name) + '</strong>';
-                    if (item.packaging && item.selling_units && item.selling_units.length) {
-                        html += '<span class="pos-unit-chips">';
-                        item.selling_units.filter(function (u) { return u.key === 'purchase' || u.key === 'base'; }).forEach(function (u) {
-                            html += '<span class="pos-unit-chip" data-unit-key="' + escapeHtml(u.key) + '">' + escapeHtml(u.name) + '<em>' + money(u.selling_price) + '</em></span>';
-                        });
-                        html += '</span>';
-                    } else {
-                        html += ' <small>' + money(item.price) + '</small>';
-                    }
+                    html += ' <small>' + money(item.price) + '</small>';
                     html += '</button>';
                 });
                 $('#sx-pos-results').html(html).prop('hidden', false);
@@ -720,7 +714,7 @@
         if (item.packaging) {
             openSellModal(item, item.scan_sell_as || null);
         } else {
-            addProduct(item, 1, 'base');
+            addProduct(item, 1, item.scan_sell_as || 'base');
         }
         $('#sx-pos-search').val('');
         $('#sx-pos-results').prop('hidden', true).empty();

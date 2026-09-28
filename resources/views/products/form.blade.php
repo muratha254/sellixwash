@@ -215,8 +215,8 @@
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label class="sx-req">Wholesale Price*</label>
-                        <input type="number" step="0.01" min="0" name="wholesale_price" class="form-control" value="{{ old('wholesale_price', $product->wholesale_price ?? 0) }}">
+                        <label class="sx-req">Wholesale Price (pack / purchase unit)*</label>
+                        <input type="number" step="0.01" min="0" name="wholesale_price" id="wholesale_price" class="form-control" value="{{ old('wholesale_price', $product->wholesale_price ?? 0) }}">
                     </div>
                 </div>
                 <div class="col-md-3">
@@ -236,8 +236,9 @@
             <div class="row">
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label>New Opening Stock</label>
-                        <input type="number" step="0.01" name="opening_stock" class="form-control" placeholder="-/+" value="{{ old('opening_stock') }}">
+                        <label>{{ $isEdit ? 'Opening Stock' : 'New Opening Stock' }}</label>
+                        <input type="number" step="0.01" name="opening_stock" id="opening_stock" class="form-control" placeholder="-/+" value="{{ old('opening_stock', $isEdit ? ($openingStock ?? '') : '') }}">
+                        <p class="help-block" id="sx-opening-preview" style="margin:4px 0 0;">{{ $isEdit ? 'Current remaining at this branch. Change the qty to adjust stock.' : '' }}</p>
                     </div>
                 </div>
                 <div class="col-md-9">
@@ -290,10 +291,10 @@
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label>Opening stock unit</label>
-                        <select name="opening_stock_unit" class="form-control">
-                            <option value="base" @if(old('opening_stock_unit', 'base') === 'base') selected @endif>Stock / base unit</option>
-                            <option value="purchase" @if(old('opening_stock_unit') === 'purchase') selected @endif>Purchase unit</option>
+                        <label>Opening stock is in</label>
+                        <select name="opening_stock_unit" id="opening_stock_unit" class="form-control">
+                            <option value="purchase" @if(old('opening_stock_unit', 'purchase') === 'purchase') selected @endif>Purchase unit (Bag, carton…)</option>
+                            <option value="base" @if(old('opening_stock_unit', 'purchase') === 'base') selected @endif>Stock / base unit (KG…)</option>
                         </select>
                     </div>
                 </div>
@@ -301,20 +302,20 @@
             <div class="row">
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label>Calculated price / base unit</label>
-                        <input type="text" id="sx-calc-base-price" class="form-control" readonly tabindex="-1" value="">
-                        <p class="help-block" style="margin:4px 0 0;">Selling price ÷ conversion (e.g. 4500 ÷ 90 = 50)</p>
+                        <label>Selling price / <span id="sx-base-price-unit-label">base unit</span></label>
+                        <input type="number" step="0.0001" min="0" name="base_selling_price" id="base_selling_price" class="form-control" placeholder="Auto from pack price" value="{{ old('base_selling_price', $product->base_selling_price) }}">
+                        <p class="help-block" id="sx-base-price-hint" style="margin:4px 0 0;">Converted from selling price ÷ purchase conversion. You can change the per-unit price.</p>
                     </div>
                 </div>
                 <div class="col-md-3">
                     <div class="form-group">
-                        <label>Override base-unit price</label>
-                        <input type="number" step="0.0001" min="0" name="base_selling_price" id="base_selling_price" class="form-control" placeholder="Leave blank to auto" value="{{ old('base_selling_price', $product->base_selling_price) }}">
-                        <p class="help-block" style="margin:4px 0 0;">Optional. Set only if KG should not follow bag price.</p>
+                        <label>Wholesale price / <span id="sx-base-wholesale-unit-label">base unit</span></label>
+                        <input type="number" step="0.0001" min="0" name="base_wholesale_price" id="base_wholesale_price" class="form-control" placeholder="Auto from pack wholesale" value="{{ old('base_wholesale_price', $product->base_wholesale_price) }}">
+                        <p class="help-block" id="sx-base-wholesale-hint" style="margin:4px 0 0;">Converted from wholesale price ÷ purchase conversion. You can change the per-unit wholesale.</p>
                     </div>
                 </div>
             </div>
-            <p class="help-block">Cashiers pick Bag or KG and type any quantity. You do not need 1 KG, 2 KG, 5 KG rows.</p>
+            <p class="help-block">POS: pack prices are Selling Price and Wholesale Price. The two fields above are used when selling in the stock unit (e.g. per KG).</p>
             <details @if($product->exists && $product->sellingUnits()->exists()) open @endif>
                 <summary style="cursor:pointer;font-weight:600;margin-bottom:8px;">Optional extra selling units / barcodes</summary>
             <div class="table-responsive">
@@ -499,6 +500,7 @@
             addOption(cfg.select, true);
             (cfg.extra || []).forEach(function (id) { addOption(id, false); });
             if (typeof refreshBaseLabel === 'function') refreshBaseLabel();
+            if (typeof refreshConvertedPrices === 'function') refreshConvertedPrices();
             $('#sx-quick-modal').modal('hide');
         }).catch(function () {
             alert('Could not save. Check the name and try again.');
@@ -510,7 +512,8 @@
         var label = document.getElementById('sx-base-unit-label');
         if (!sel || !label) return;
         var opt = sel.options[sel.selectedIndex];
-        label.textContent = opt && opt.text ? opt.text.split('(')[0].trim() : 'base';
+        var text = opt && opt.value ? (opt.text || '').split('(')[0].trim() : '';
+        label.textContent = text || 'base unit';
     }
     var unitSelect = document.getElementById('unit_id');
     if (unitSelect) {
@@ -538,23 +541,126 @@
             e.target.closest('tr').remove();
         }
     });
-    function refreshCalcBasePrice() {
-        var out = document.getElementById('sx-calc-base-price');
-        if (!out) return;
-        var pack = parseFloat(document.getElementById('selling_price') && document.getElementById('selling_price').value) || 0;
+    var basePriceDirty = false;
+    var wholesaleDirty = false;
+    var basePriceEl = document.getElementById('base_selling_price');
+    var wholesaleEl = document.getElementById('base_wholesale_price');
+    function conversionFactor() {
         var factor = parseFloat(document.getElementById('purchase_to_base') && document.getElementById('purchase_to_base').value) || 1;
-        var override = parseFloat(document.getElementById('base_selling_price') && document.getElementById('base_selling_price').value) || 0;
-        var price = override > 0 ? override : (factor > 0 ? pack / factor : pack);
-        var label = (document.getElementById('sx-base-unit-label') || {}).textContent || 'base';
-        out.value = (Math.round(price * 10000) / 10000) + ' / ' + label;
+        return factor > 0 ? factor : 1;
     }
-    ['selling_price', 'purchase_to_base', 'base_selling_price'].forEach(function (id) {
+    function baseUnitName() {
+        var label = (document.getElementById('sx-base-unit-label') || {}).textContent || '';
+        label = String(label).replace(/^-Select-$/i, '').trim();
+        return label || 'base unit';
+    }
+    function autoFromPack(packId) {
+        var pack = parseFloat(document.getElementById(packId) && document.getElementById(packId).value) || 0;
+        return Math.round((pack / conversionFactor()) * 10000) / 10000;
+    }
+    function bindConvertedPrice(el, dirtyFlagName, packId, hintId, titleId) {
+        function refresh() {
+            var unitLabel = baseUnitName();
+            var title = document.getElementById(titleId);
+            if (title) title.textContent = unitLabel;
+            var auto = autoFromPack(packId);
+            var dirty = dirtyFlagName === 'sell' ? basePriceDirty : wholesaleDirty;
+            if (el && !dirty && auto > 0) {
+                el.value = auto;
+            }
+            var hint = document.getElementById(hintId);
+            if (hint) {
+                var packVal = parseFloat(document.getElementById(packId) && document.getElementById(packId).value) || 0;
+                if (!(auto > 0) || packVal <= 0) {
+                    hint.textContent = 'Enter pack price and conversion (e.g. 1 Bag = 90 KG), then edit this per-' + unitLabel + ' price if needed.';
+                } else {
+                    hint.textContent = '1 pack ÷ ' + conversionFactor() + ' = ' + auto + ' per ' + unitLabel + '. Edit to set a different price.';
+                }
+            }
+        }
+        if (el) {
+            var saved = parseFloat(el.value);
+            var auto = autoFromPack(packId);
+            if (saved > 0 && auto > 0 && Math.abs(saved - auto) > 0.00005) {
+                if (dirtyFlagName === 'sell') basePriceDirty = true;
+                else wholesaleDirty = true;
+            }
+            el.addEventListener('input', function () {
+                if (dirtyFlagName === 'sell') basePriceDirty = true;
+                else wholesaleDirty = true;
+            });
+        }
+        return refresh;
+    }
+    var refreshBasePrice = bindConvertedPrice(basePriceEl, 'sell', 'selling_price', 'sx-base-price-hint', 'sx-base-price-unit-label');
+    var refreshWholesalePrice = bindConvertedPrice(wholesaleEl, 'wholesale', 'wholesale_price', 'sx-base-wholesale-hint', 'sx-base-wholesale-unit-label');
+    function refreshConvertedPrices() {
+        refreshBasePrice();
+        refreshWholesalePrice();
+    }
+    ['selling_price', 'wholesale_price', 'purchase_to_base'].forEach(function (id) {
         var el = document.getElementById(id);
-        if (el) el.addEventListener('input', refreshCalcBasePrice);
+        if (el) el.addEventListener('input', refreshConvertedPrices);
     });
-    var unitSel = document.getElementById('unit_id');
-    if (unitSel) unitSel.addEventListener('change', refreshCalcBasePrice);
-    refreshCalcBasePrice();
+    var unitSelPrice = document.getElementById('unit_id');
+    if (unitSelPrice) unitSelPrice.addEventListener('change', refreshConvertedPrices);
+    function refreshOpeningPreview() {
+        var out = document.getElementById('sx-opening-preview');
+        var qtyEl = document.getElementById('opening_stock');
+        var modeEl = document.getElementById('opening_stock_unit');
+        var factorEl = document.getElementById('purchase_to_base');
+        var purchaseEl = document.getElementById('purchase_unit_id');
+        if (!out || !qtyEl) return;
+        var qty = parseFloat(qtyEl.value);
+        var factor = parseFloat(factorEl && factorEl.value) || 1;
+        var packaged = purchaseEl && purchaseEl.value && document.getElementById('unit_id')
+            && purchaseEl.value !== document.getElementById('unit_id').value;
+        if (!packaged && factor == 1) {
+            out.textContent = '';
+            return;
+        }
+        if (!qty) {
+            out.textContent = '';
+            return;
+        }
+        var mode = modeEl ? modeEl.value : 'purchase';
+        var purchaseLabel = 'purchase unit';
+        if (purchaseEl && purchaseEl.selectedIndex > 0) {
+            purchaseLabel = (purchaseEl.options[purchaseEl.selectedIndex].text || 'purchase unit').split('(')[0].trim();
+        }
+        var baseLabel = (document.getElementById('sx-base-unit-label') || {}).textContent || 'base';
+        if (mode === 'base') {
+            out.textContent = 'Saves as ' + qty + ' ' + baseLabel + ' (no conversion).';
+            return;
+        }
+        var baseQty = Math.round(qty * factor * 1000000) / 1000000;
+        out.textContent = qty + ' ' + purchaseLabel + ' × ' + factor + ' = ' + baseQty + ' ' + baseLabel;
+    }
+    function preferPurchaseOpeningUnit() {
+        var modeEl = document.getElementById('opening_stock_unit');
+        var purchaseEl = document.getElementById('purchase_unit_id');
+        var unitEl = document.getElementById('unit_id');
+        var factorEl = document.getElementById('purchase_to_base');
+        if (!modeEl) return;
+        var factor = parseFloat(factorEl && factorEl.value) || 1;
+        var packaged = purchaseEl && purchaseEl.value && unitEl && purchaseEl.value !== unitEl.value;
+        if (packaged || factor !== 1) {
+            modeEl.value = 'purchase';
+        }
+        refreshOpeningPreview();
+    }
+    ['opening_stock', 'opening_stock_unit', 'purchase_to_base', 'purchase_unit_id', 'unit_id'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', refreshOpeningPreview);
+        el.addEventListener('change', refreshOpeningPreview);
+    });
+    var purchaseSel = document.getElementById('purchase_unit_id');
+    if (purchaseSel) purchaseSel.addEventListener('change', preferPurchaseOpeningUnit);
+    var factorEl = document.getElementById('purchase_to_base');
+    if (factorEl) factorEl.addEventListener('input', preferPurchaseOpeningUnit);
+    refreshOpeningPreview();
+    refreshConvertedPrices();
 })();
 </script>
 @endpush
