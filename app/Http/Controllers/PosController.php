@@ -230,7 +230,7 @@ class PosController extends Controller
                 $payload['tax_amount'] = (float) $item->quantity > 0
                     ? round((float) $item->tax_amount / (float) $item->quantity, 4)
                     : (float) $item->tax_amount;
-                $payload['apply_tax'] = (float) $item->tax_amount > 0 || (float) $item->tax_rate > 0;
+                $payload['apply_tax'] = (float) $item->tax_amount > 0;
 
                 return $payload;
             })->values(),
@@ -419,7 +419,7 @@ class PosController extends Controller
     private function itemAppliesTax(array $row): bool
     {
         if (! array_key_exists('apply_tax', $row) || $row['apply_tax'] === null || $row['apply_tax'] === '') {
-            return true;
+            return false;
         }
         $value = $row['apply_tax'];
         if ($value === false || $value === 0 || $value === '0' || $value === 'false' || $value === 'off') {

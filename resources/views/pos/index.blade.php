@@ -464,7 +464,7 @@
                 tax_inclusive: inclusive,
                 tax_rate: rate,
                 tax_amount: taxAmount,
-                apply_tax: true,
+                apply_tax: false,
                 type: 'R',
                 serial: '',
                 quantity: qty
@@ -533,7 +533,7 @@
                     product_unit_id: row.product_unit_id || null,
                     sell_as: row.sell_as || null,
                     quantity: row.quantity,
-                    apply_tax: row.apply_tax === false ? 0 : 1,
+                    apply_tax: row.apply_tax ? 1 : 0,
                     unit_price: linePrice(row),
                     price_type: row.type || 'R'
                 };
@@ -1095,7 +1095,7 @@
                     tax_inclusive: !!item.tax_inclusive,
                     tax_rate: item.tax_rate || 0,
                     tax_amount: item.tax_amount || 0,
-                    apply_tax: item.apply_tax !== false && item.apply_tax !== 0 && item.apply_tax !== '0',
+                    apply_tax: item.apply_tax === true || item.apply_tax === 1 || item.apply_tax === '1',
                     type: 'R',
                     serial: '',
                     quantity: item.qty_sold || 1
