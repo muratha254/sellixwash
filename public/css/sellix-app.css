@@ -1246,6 +1246,11 @@ table.dataTable thead .sorting_desc {
     z-index: 2010;
 }
 
+body > .dropdown-menu.sx-dropdown-fixed {
+    min-width: 190px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
 .sx-action-menu > li > a {
     color: #3c8dbc;
     padding: 7px 16px;
@@ -2004,6 +2009,32 @@ table.dataTable thead .sorting_desc {
 .sx-pay-paid { background: #00a65a; }
 .sx-pay-partial { background: #f39c12; }
 .sx-pay-unpaid { background: #dd4b39; }
+
+.sx-po-status-select {
+    min-width: 108px;
+    height: 26px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath fill='%23fff' d='M0 0l5 6 5-6z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 22px;
+}
+.sx-po-status-select:disabled {
+    cursor: not-allowed;
+    opacity: 0.9;
+}
+.sx-po-status-pending { background-color: #f39c12; }
+.sx-po-status-ordered { background-color: #3c8dbc; }
+.sx-po-status-received { background-color: #00a65a; }
+.sx-po-status-cancelled { background-color: #777; }
 
 .sx-po-pay-meta {
     display: flex;

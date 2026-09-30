@@ -320,9 +320,10 @@ class ProductUnitConversionTest extends TestCase
             now()->toDateString()
         );
 
-        $sales = collect($report['income'])->firstWhere('name', 'Sales Revenue');
+        $sales = collect($report['income'])->firstWhere('name', 'Sales');
         $this->assertNotNull($sales);
         $this->assertEqualsWithDelta(100.0, (float) $sales['amount'], 0.02);
+        $this->assertEqualsWithDelta(100.0, (float) $report['income_total'], 0.02);
         $this->assertEqualsWithDelta(round(2 * (3500 / 90), 2), (float) $report['cogs_total'], 0.02);
         $this->assertEqualsWithDelta(100 - round(2 * (3500 / 90), 2), (float) $report['gross_profit'], 0.02);
         $this->assertEqualsWithDelta((float) $report['gross_profit'], (float) $report['net'], 0.02);

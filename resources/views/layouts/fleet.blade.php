@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=10">
-    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=65">
+    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=67">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" media="print" onload="this.media='all'">
     @if (! empty($fleetSetting))
     <style>
@@ -121,24 +121,46 @@
             });
         });
 
-        $(document).on('show.bs.dropdown', '.btn-group', function () {
+        $(document).on('shown.bs.dropdown', '.btn-group', function () {
             var $group = $(this);
             var $menu = $group.children('.dropdown-menu');
-            var $host = $group.closest('.sx-items-body, .sx-box, .table-responsive');
-            $host.addClass('sx-dropdown-open');
-            $group.closest('.table-responsive').css('overflow', 'visible');
+            if (!$menu.length) return;
+            if (!$group.closest('.table-responsive, .sx-gold-table').length) return;
 
-            var menuHeight = $menu.outerHeight() || 180;
-            var toggleBottom = $group.offset().top + $group.outerHeight() - $(window).scrollTop();
-            var spaceBelow = $(window).height() - toggleBottom;
-            $group.toggleClass('dropup', spaceBelow < menuHeight + 12);
+            var rect = $group[0].getBoundingClientRect();
+            $menu.data('sx-home', $group);
+            $('body').append($menu);
+            $menu.addClass('sx-dropdown-fixed');
+            var maxH = Math.min(280, Math.max(160, window.innerHeight - 24));
+            $menu.css({
+                display: 'block',
+                position: 'fixed',
+                zIndex: 5000,
+                left: 'auto',
+                maxHeight: maxH + 'px',
+                overflowY: 'auto'
+            });
+            var menuH = Math.min($menu.outerHeight() || 180, maxH);
+            var openUp = (window.innerHeight - rect.bottom) < menuH + 8 && rect.top > menuH + 8;
+            $menu.css({
+                top: openUp ? 'auto' : (rect.bottom + 2) + 'px',
+                bottom: openUp ? (window.innerHeight - rect.top + 2) + 'px' : 'auto',
+                right: Math.max(8, window.innerWidth - rect.right) + 'px'
+            });
         });
 
         $(document).on('hide.bs.dropdown', '.btn-group', function () {
             var $group = $(this);
-            $group.removeClass('dropup');
-            $group.closest('.sx-items-body, .sx-box, .table-responsive').removeClass('sx-dropdown-open');
-            $group.closest('.table-responsive').css('overflow', '');
+            var $menu = $('body > .dropdown-menu.sx-dropdown-fixed').filter(function () {
+                var home = $(this).data('sx-home');
+                return home && home[0] === $group[0];
+            });
+            if (!$menu.length) return;
+            $menu.removeClass('sx-dropdown-fixed').css({
+                display: '', position: '', zIndex: '', top: '', bottom: '',
+                right: '', left: '', maxHeight: '', overflowY: ''
+            });
+            $group.append($menu);
         });
     </script>
     <script>

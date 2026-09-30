@@ -30,7 +30,13 @@
             @forelse($report['income'] as $row)
                 <tr>
                     <td>{{ $row['name'] }}</td>
-                    <td class="num">{{ number_format($row['amount'], 2) }}</td>
+                    <td class="num">
+                        @if($row['amount'] < 0)
+                            ({{ number_format(abs($row['amount']), 2) }})
+                        @else
+                            {{ number_format($row['amount'], 2) }}
+                        @endif
+                    </td>
                 </tr>
             @empty
                 <tr><td colspan="2">No income in this period.</td></tr>

@@ -135,6 +135,8 @@ class AccountingLedger
             }
         }
 
+        $income = $this->expandSalesWithVat($income, $from, $to);
+
         $cogs = [];
         $operating = [];
         $hasOperating = false;
@@ -339,6 +341,52 @@ class AccountingLedger
         }
 
         return $rows;
+    }
+
+    /**
+     * Show till/sales-list totals, then deduct VAT so profit stays net of tax.
+     *
+     * @param  array<int, array<string, mixed>>  $income
+     * @return array<int, array<string, mixed>>
+     */
+    private function expandSalesWithVat(array $income, string $from, string $to): array
+    {
+        $vat = $this->vatOutput($from, $to);
+        $grossDocs = $this->documentSalesNet($from, $to);
+        $out = [];
+        $replaced = false;
+
+        foreach ($income as $row) {
+            if (! $replaced && ($row['name'] ?? '') === 'Sales Revenue') {
+                $net = (float) $row['amount'];
+                $gross = $grossDocs > 0.009
+                    ? $grossDocs
+                    : round($net + max(0, $vat), 2);
+                $out[] = ['name' => 'Sales', 'amount' => $gross];
+                if ($vat > 0.009) {
+                    $out[] = ['name' => 'Less: VAT Output', 'amount' => -abs($vat)];
+                }
+                $replaced = true;
+                continue;
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    private function vatOutput(string $from, string $to): float
+    {
+        $account = LedgerAccount::query()
+            ->where('name', 'Tax Payable(VAT OUTPUT)')
+            ->first();
+        if (! $account) {
+            return 0.0;
+        }
+
+        $period = $this->accountPeriod($account, $from, $to);
+
+        return round(max(0, (float) $period['credit'] - (float) $period['debit']), 2);
     }
 
     private function salesTotal(string $from, string $to): float

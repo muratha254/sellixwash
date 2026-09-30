@@ -60,6 +60,7 @@
                         <th>Paid Amt</th>
                         <th>Balance</th>
                         <th>Pay Status</th>
+                        <th>Status</th>
                         <th>Created by</th>
                         <th class="sx-no-export">Action</th>
                     </tr>
@@ -73,6 +74,14 @@
                                 'partial' => 'sx-pay-partial',
                                 'unpaid' => 'sx-pay-unpaid',
                             ][$status];
+                            $orderStatus = (string) $purchase->status;
+                            $orderStatusClass = [
+                                'pending' => 'sx-po-status-pending',
+                                'ordered' => 'sx-po-status-ordered',
+                                'received' => 'sx-po-status-received',
+                                'cancelled' => 'sx-po-status-cancelled',
+                            ][$orderStatus] ?? 'sx-po-status-pending';
+                            $isReceived = $orderStatus === 'received';
                         @endphp
                         <tr>
                             <td class="sx-check-col"><input type="checkbox" class="po-row-check" value="{{ $purchase->id }}"></td>
@@ -109,6 +118,23 @@
                             <td data-order="{{ $purchase->paid_amount }}">{{ number_format((float) $purchase->paid_amount, 2) }}</td>
                             <td data-order="{{ $purchase->balance() }}">{{ number_format($purchase->balance(), 2) }}</td>
                             <td><span class="sx-pay-badge {{ $statusClass }}">{{ $purchase->paymentStatusLabel() }}</span></td>
+                            <td data-order="{{ $orderStatus }}">
+                                @if(!empty($canUpdate))
+                                    <select class="sx-po-status-select {{ $orderStatusClass }}"
+                                        data-url="{{ route('purchases.status.update', $purchase) }}"
+                                        data-number="{{ $purchase->number }}"
+                                        data-status="{{ $orderStatus }}"
+                                        data-received="{{ $isReceived ? '1' : '0' }}"
+                                        @if($isReceived) disabled @endif
+                                        title="{{ $isReceived ? 'Received orders cannot be reversed' : 'Change order status' }}">
+                                        @foreach($purchaseStatuses as $value => $label)
+                                            <option value="{{ $value }}" @if($orderStatus === (string) $value) selected @endif>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <span class="sx-pay-badge {{ $orderStatusClass }}">{{ $purchase->orderStatusLabel() }}</span>
+                                @endif
+                            </td>
                             <td>{{ optional($purchase->user)->name ?: '-' }}</td>
                             <td>
                                 <div class="btn-group">
@@ -131,15 +157,17 @@
                                                 <i class="fa fa-list-alt"></i> View Payments
                                             </a>
                                         </li>
-                                        <li>
-                                            <a href="#" class="sx-open-status"
-                                                data-url="{{ route('purchases.status.update', $purchase) }}"
-                                                data-number="{{ $purchase->number }}"
-                                                data-status="{{ $purchase->status }}"
-                                                data-received="{{ $purchase->status === 'received' ? '1' : '0' }}">
-                                                <i class="fa fa-refresh"></i> Change Status
-                                            </a>
-                                        </li>
+                                        @if(!empty($canUpdate))
+                                            <li>
+                                                <a href="#" class="sx-open-status"
+                                                    data-url="{{ route('purchases.status.update', $purchase) }}"
+                                                    data-number="{{ $purchase->number }}"
+                                                    data-status="{{ $purchase->status }}"
+                                                    data-received="{{ $purchase->status === 'received' ? '1' : '0' }}">
+                                                    <i class="fa fa-refresh"></i> Change Status
+                                                </a>
+                                            </li>
+                                        @endif
                                         <li>
                                             <a href="#" class="sx-open-return" data-url="{{ route('purchases.returns.returnable', $purchase) }}">
                                                 <i class="fa fa-refresh"></i> Purchase Return
@@ -363,7 +391,7 @@
         order: [[2, 'desc']],
         autoWidth: false,
         columnDefs: [
-            { targets: [0, 1, 13], orderable: false, searchable: false }
+            { targets: [0, 1, 14], orderable: false, searchable: false }
         ],
         language: {
             lengthMenu: 'Show _MENU_ entries',
@@ -413,11 +441,6 @@
         $('.po-row-check').prop('checked', this.checked);
     });
 
-    $('.sx-items-body .table-responsive').on('show.bs.dropdown', function () {
-        $(this).css('overflow', 'visible');
-    }).on('hide.bs.dropdown', function () {
-        $(this).css('overflow', 'auto');
-    });
 
     function exportRows() {
         var headers = [];
@@ -531,17 +554,40 @@
         });
     });
 
-    $(document).on('click', '.sx-open-status', function (e) {
-        e.preventDefault();
-        var received = $(this).data('received') === 1 || $(this).data('received') === '1';
-        $('#sx-list-status-form').attr('action', $(this).data('url'));
-        $('#sx-list-status-number').text($(this).data('number') || '-');
-        $('#sx-list-status').val($(this).data('status'));
+    function openStatusModal($el, selected) {
+        var received = $el.data('received') === 1 || $el.data('received') === '1';
+        var current = $el.data('status');
+        $('#sx-list-status-form').attr('action', $el.data('url'));
+        $('#sx-list-status-number').text($el.data('number') || '-');
+        $('#sx-list-status').val(selected || current);
         $('#sx-list-status-submit').prop('disabled', received);
         $('#sx-list-status-help').text(received
             ? 'This purchase is already received. Status cannot be reversed.'
             : 'Setting status to Received will add stock and create a Goods Received Note.');
         $('#sx-change-status-modal').modal('show');
+    }
+
+    $(document).on('click', '.sx-open-status', function (e) {
+        e.preventDefault();
+        openStatusModal($(this));
+    });
+
+    $(document).on('change', '.sx-po-status-select', function () {
+        var $el = $(this);
+        var next = $el.val();
+        var current = String($el.data('status') || '');
+        if ($el.data('received') === 1 || $el.data('received') === '1' || next === current) {
+            $el.val(current);
+            return;
+        }
+        if (next === 'received') {
+            openStatusModal($el, next);
+            $el.val(current);
+            return;
+        }
+        $('#sx-list-status-form').attr('action', $el.data('url'));
+        $('#sx-list-status').val(next);
+        $('#sx-list-status-form').submit();
     });
 
     $(document).on('click', '.sx-open-payment', function (e) {

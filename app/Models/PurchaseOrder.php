@@ -112,4 +112,11 @@ class PurchaseOrder extends Model
             'unpaid' => 'Unpaid',
         ][$this->paymentStatus()] ?? 'Unpaid';
     }
+
+    public function orderStatusLabel(): string
+    {
+        $statuses = config('sellix.purchase_statuses', []);
+
+        return $statuses[$this->status] ?? ucfirst(str_replace('_', ' ', (string) $this->status));
+    }
 }
