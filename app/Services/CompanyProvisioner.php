@@ -91,6 +91,7 @@ class CompanyProvisioner
             ]);
 
             $this->seedDefaults($company, $branch);
+            \App\Support\LaundryCatalog::seedCompany((int) $company->id);
             $this->accounting->ensure($company->id);
             $this->accounting->ensureOperationalAccounts($company->id);
 
@@ -133,13 +134,20 @@ class CompanyProvisioner
     protected function ensurePermissions(): void
     {
         foreach (PermissionCatalog::permissions() as $name => $meta) {
-            Permission::query()->firstOrCreate(
+            $permission = Permission::query()->firstOrCreate(
                 ['name' => $name],
                 [
                     'display_name' => $meta['label'],
                     'module' => $meta['module'],
                 ]
             );
+
+            if ($permission->display_name !== $meta['label'] || $permission->module !== $meta['module']) {
+                $permission->update([
+                    'display_name' => $meta['label'],
+                    'module' => $meta['module'],
+                ]);
+            }
         }
     }
 
@@ -154,7 +162,7 @@ class CompanyProvisioner
             'tax_inclusive' => '1',
             'allow_pos_discount' => '1',
             'default_customer' => 'walk_in',
-            'powered_by' => 'Powered by Sellix POS',
+            'powered_by' => 'Powered by Laundry System',
             'powered_by_website' => '',
             'powered_by_email' => '',
         ];

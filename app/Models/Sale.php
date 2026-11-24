@@ -15,6 +15,9 @@ class Sale extends Model
 
     public const TYPE_POS = 'pos';
     public const TYPE_INVOICE = 'invoice';
+    public const TYPE_LAUNDRY_RECEIVED = 'laundry_received';
+    public const TYPE_LAUNDRY_SENT = 'laundry_sent';
+    public const TYPE_LAUNDRY_ORDER = 'laundry_order';
 
     public const STATUS_DRAFT = 'draft';
     public const STATUS_HELD = 'held';
@@ -31,7 +34,7 @@ class Sale extends Model
         'document_type', 'number', 'invoice_number', 'receipt_number',
         'sale_date', 'due_date', 'status', 'payment_status',
         'subtotal', 'discount_percent', 'discount_amount', 'tax_amount',
-        'total', 'paid_amount', 'balance', 'notes',
+        'total', 'paid_amount', 'balance', 'laundry_status', 'client_token', 'notes',
         'loyalty_points_redeemed', 'loyalty_discount',
         'held_at', 'voided_at', 'voided_by', 'void_reason',
         'void_refund', 'void_flagged',

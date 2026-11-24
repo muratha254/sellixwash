@@ -50,7 +50,7 @@ class RuntimeSettings
 
     public function poweredByText(): string
     {
-        return (string) $this->get('powered_by', 'Powered by Sellix POS');
+        return (string) $this->get('powered_by', 'Powered by Laundry System');
     }
 
     public function poweredByWebsite(): string

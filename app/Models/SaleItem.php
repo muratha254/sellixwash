@@ -10,8 +10,10 @@ class SaleItem extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'sale_id', 'product_id', 'product_variant_id', 'product_unit_id',
-        'name', 'sku', 'size', 'color', 'quantity', 'quantity_base', 'unit_name', 'unit_factor',
+        'company_id', 'sale_id', 'product_id', 'laundry_service_id', 'laundry_service_rate_id',
+        'product_variant_id', 'product_unit_id',
+        'name', 'sku', 'size', 'color', 'pricing_method', 'service_section', 'measure', 'measure_unit',
+        'quantity', 'quantity_base', 'unit_name', 'unit_factor',
         'unit_price', 'cost_price', 'discount_amount', 'tax_rate', 'tax_amount', 'line_total',
     ];
 
@@ -25,6 +27,7 @@ class SaleItem extends Model
         'tax_rate' => 'decimal:2',
         'tax_amount' => 'decimal:2',
         'line_total' => 'decimal:2',
+        'measure' => 'decimal:3',
         'product_variant_id' => 'integer',
     ];
 
@@ -41,6 +44,24 @@ class SaleItem extends Model
     public function productUnit()
     {
         return $this->belongsTo(ProductUnit::class);
+    }
+
+    public function measureLabel(): string
+    {
+        $amount = (float) $this->measure;
+        if ($amount <= 0) {
+            $amount = (float) $this->quantity;
+        }
+        $text = abs($amount - round($amount)) < 0.0001
+            ? (string) (int) round($amount)
+            : rtrim(rtrim(number_format($amount, 3, '.', ''), '0'), '.');
+        $unit = [
+            'kg' => 'KG',
+            'pcs' => 'pcs',
+            'order' => 'order',
+        ][$this->measure_unit] ?? (string) $this->measure_unit;
+
+        return trim($text . ' ' . $unit);
     }
 
     public function displayName(): string

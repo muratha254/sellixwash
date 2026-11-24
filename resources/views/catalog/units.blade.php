@@ -10,7 +10,7 @@
 @include('layouts.partials.page-header', [
     'title' => 'Units (Stock & Purchase)',
     'subtitle' => 'Add stock units (KG) and purchase units (Bag, Sack, Carton)',
-    'backUrl' => route('products.index'),
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
         ['label' => 'Units List'],

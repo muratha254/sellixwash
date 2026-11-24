@@ -25,6 +25,14 @@ use App\Http\Controllers\DocumentFileController;
 use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\QuotationController;
 use App\Http\Controllers\SaleInvoiceController;
+use App\Http\Controllers\DeliveryBoyController;
+use App\Http\Controllers\TransactionReportController;
+use App\Http\Controllers\DailyReportController;
+use App\Http\Controllers\LaundryPosController;
+use App\Http\Controllers\LaundryOrderController;
+use App\Http\Controllers\LaundryPickupController;
+use App\Http\Controllers\LaundryServiceController;
+use App\Http\Controllers\LaundryServiceReportController;
 use App\Http\Controllers\HrDashboardController;
 use App\Http\Controllers\HrDepartmentController;
 use App\Http\Controllers\HrDesignationController;
@@ -71,9 +79,16 @@ use App\Http\Controllers\Owner\OwnerPlanController;
 use App\Http\Controllers\DemoAccessController;
 use App\Http\Controllers\DemoTourController;
 use App\Http\Controllers\PwaController;
+use App\Http\Controllers\CustomerPortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
+Route::get('/portal/manifest.webmanifest', [PwaController::class, 'portalManifest'])->name('pwa.portal-manifest');
+Route::get('/portal', [CustomerPortalController::class, 'home'])->name('portal.home');
+Route::post('/portal/login', [CustomerPortalController::class, 'login'])->middleware('throttle:10,1')->name('portal.login');
+Route::post('/portal/book', [CustomerPortalController::class, 'book'])->middleware('throttle:20,1')->name('portal.book');
+Route::post('/portal/logout', [CustomerPortalController::class, 'logout'])->name('portal.logout');
+Route::get('/portal/alerts', [CustomerPortalController::class, 'alerts'])->name('portal.alerts');
 Route::get('/pwa/version', [PwaController::class, 'version'])->name('pwa.version');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
 
@@ -165,6 +180,15 @@ Route::middleware('auth')->group(function () {
     Route::get('/products/search', [ProductController::class, 'search'])
         ->middleware('permission:products.view')
         ->name('products.search');
+    Route::get('/products/labels/orders', [LaundryOrderController::class, 'labelSearch'])
+        ->middleware('permission:products.view')
+        ->name('products.labels.orders');
+    Route::post('/products/labels/orders/preview', [LaundryOrderController::class, 'previewLabels'])
+        ->middleware('permission:products.view')
+        ->name('products.labels.orders.preview');
+    Route::post('/products/labels/orders/print', [LaundryOrderController::class, 'printLabels'])
+        ->middleware('permission:products.view')
+        ->name('products.labels.orders.print');
     Route::get('/products/labels', [ProductController::class, 'labels'])
         ->middleware('permission:products.view')
         ->name('products.labels');
@@ -183,6 +207,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/products', [ProductController::class, 'index'])
         ->middleware('permission:products.view')
         ->name('products.index');
+    Route::post('/products/master', [ProductController::class, 'storeMaster'])
+        ->middleware('permission:products.create')
+        ->name('products.master.store');
+    Route::put('/products/{product}/master', [ProductController::class, 'updateMaster'])
+        ->middleware('permission:products.update')
+        ->name('products.master.update');
     Route::post('/products', [ProductController::class, 'store'])
         ->middleware('permission:products.create')
         ->name('products.store');
@@ -402,7 +432,32 @@ Route::middleware('auth')->group(function () {
         Route::post('/shifts/{shift}/reopen', [PosShiftController::class, 'approveReopen'])->name('shifts.reopen');
     });
 
+    Route::middleware('permission:products.view')->group(function () {
+        Route::get('/laundry-services', [LaundryServiceController::class, 'index'])->name('laundry-services.index');
+    });
+    Route::middleware('permission:products.create')->group(function () {
+        Route::get('/laundry-services/create', [LaundryServiceController::class, 'create'])->name('laundry-services.create');
+        Route::post('/laundry-services', [LaundryServiceController::class, 'store'])->name('laundry-services.store');
+    });
+    Route::middleware('permission:products.update')->group(function () {
+        Route::get('/laundry-services/{service}/edit', [LaundryServiceController::class, 'edit'])->name('laundry-services.edit');
+        Route::put('/laundry-services/{service}', [LaundryServiceController::class, 'update'])->name('laundry-services.update');
+        Route::post('/laundry-services/{service}/deactivate', [LaundryServiceController::class, 'deactivate'])->name('laundry-services.deactivate');
+    });
+
     Route::middleware('permission:pos.view')->group(function () {
+        Route::get('/pos/laundry', [LaundryPosController::class, 'index'])->name('laundry-pos.index');
+        Route::get('/pos/laundry/back/{sale}', [LaundryPosController::class, 'back'])->name('laundry-pos.back');
+        Route::get('/laundry-orders', [LaundryOrderController::class, 'index'])->name('laundry-orders.index');
+        Route::get('/laundry-orders/status', [LaundryOrderController::class, 'board'])->name('laundry-orders.board');
+        Route::get('/pickups', [LaundryPickupController::class, 'index'])->name('laundry-pickups.index');
+        Route::get('/online-orders', [LaundryPickupController::class, 'online'])->name('laundry-online.index');
+        Route::get('/online-orders/back/{sale}', [LaundryPickupController::class, 'onlineBack'])->name('laundry-online.back');
+        Route::get('/laundry-orders/{sale}/edit', [LaundryPosController::class, 'edit'])->name('laundry-orders.edit');
+        Route::get('/laundry-orders/{sale}', [LaundryOrderController::class, 'show'])->name('laundry-orders.show');
+        Route::get('/laundry-orders/{sale}/receipt', [LaundryOrderController::class, 'receipt'])->name('laundry-orders.receipt');
+        Route::get('/laundry-orders/{sale}/tag', [LaundryOrderController::class, 'tag'])->name('laundry-orders.tag');
+        Route::get('/laundry-orders/{sale}/receipt/pdf', [LaundryOrderController::class, 'pdf'])->name('laundry-orders.receipt.pdf');
         Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
         Route::get('/pos/catalog', [PosController::class, 'catalog'])->name('pos.catalog');
         Route::get('/pos/offline-snapshot', [PosController::class, 'offlineSnapshot'])->name('pos.offline-snapshot');
@@ -417,6 +472,13 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:pos.operate')->group(function () {
+        Route::post('/pos/laundry', [LaundryPosController::class, 'store'])->name('laundry-pos.store');
+        Route::put('/laundry-orders/{sale}', [LaundryPosController::class, 'update'])->name('laundry-orders.update');
+        Route::post('/laundry-orders/{sale}/status', [LaundryOrderController::class, 'status'])->name('laundry-orders.status');
+        Route::post('/laundry-orders/{sale}/payments', [LaundryOrderController::class, 'pay'])->name('laundry-orders.pay');
+        Route::post('/pickups', [LaundryPickupController::class, 'store'])->name('laundry-pickups.store');
+        Route::put('/pickups/{pickup}', [LaundryPickupController::class, 'update'])->name('laundry-pickups.update');
+        Route::delete('/pickups/{pickup}', [LaundryPickupController::class, 'destroy'])->name('laundry-pickups.destroy');
         Route::post('/pos/customers', [PosController::class, 'storeCustomer'])->name('pos.customers.store');
         Route::post('/pos/order', [PosController::class, 'order'])->name('pos.order');
     });
@@ -429,6 +491,12 @@ Route::middleware('auth')->group(function () {
         ->name('pos.holds.cancel');
 
     // Static sales paths before /sales/{sale}
+    Route::get('/transaction-report', [TransactionReportController::class, 'index'])
+        ->middleware('permission:sales.view')
+        ->name('transactions.report');
+    Route::get('/transaction-report/pdf', [TransactionReportController::class, 'pdf'])
+        ->middleware('permission:sales.view')
+        ->name('transactions.report.pdf');
     Route::get('/sales', [SaleController::class, 'index'])
         ->middleware('permission:sales.view')
         ->name('sales.index');
@@ -582,6 +650,7 @@ Route::middleware('auth')->group(function () {
         ->name('suppliers.payments.store');
 
     Route::middleware('permission:customers.view')->group(function () {
+        Route::get('/customers/app', [CustomerPortalController::class, 'qr'])->name('customers.portal');
         Route::get('/customers/loyalty', [LoyaltyController::class, 'index'])->name('customers.loyalty.index');
         Route::get('/customers/loyalty/transactions', [LoyaltyController::class, 'transactions'])->name('customers.loyalty.transactions');
         Route::get('/customers/{customer}/loyalty', [LoyaltyController::class, 'show'])->name('customers.loyalty.show');
@@ -598,6 +667,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:customers.create')->group(function () {
         Route::get('/customers/create', [CustomerController::class, 'create'])->name('customers.create');
         Route::post('/customers/import', [CustomerController::class, 'import'])->name('customers.import');
+        Route::post('/customers/master', [CustomerController::class, 'storeMaster'])->name('customers.master.store');
         Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
         Route::post('/customers/categories', [CustomerCategoryController::class, 'store'])->name('customers.categories.store');
     });
@@ -606,6 +676,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/customers/categories/{category}', [CustomerCategoryController::class, 'update'])->name('customers.categories.update');
         Route::post('/customers/write-off', [CustomerController::class, 'writeOff'])->name('customers.write-off');
         Route::get('/customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
+        Route::put('/customers/{customer}/master', [CustomerController::class, 'updateMaster'])->name('customers.master.update');
         Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
         Route::post('/customers/{customer}/restore', [CustomerController::class, 'restore'])->name('customers.restore');
     });
@@ -726,6 +797,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/manufacturing/production/{production}', [ManufacturingController::class, 'productionDestroy'])->name('manufacturing.production.destroy');
     });
 
+    Route::middleware('permission:hr.view')->group(function () {
+        Route::get('/delivery-boys', [DeliveryBoyController::class, 'index'])->name('delivery-boys.index');
+    });
+    Route::middleware('permission:hr.manage')->group(function () {
+        Route::post('/delivery-boys', [DeliveryBoyController::class, 'store'])->name('delivery-boys.store');
+        Route::put('/delivery-boys/{deliveryBoy}', [DeliveryBoyController::class, 'update'])->name('delivery-boys.update');
+        Route::delete('/delivery-boys/{deliveryBoy}', [DeliveryBoyController::class, 'destroy'])->name('delivery-boys.destroy');
+    });
+
     Route::middleware('permission:hr.view')->prefix('hr')->group(function () {
         Route::get('/dashboard', [HrDashboardController::class, 'index'])->name('hr.dashboard');
 
@@ -833,6 +913,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('permission:reports.view')->group(function () {
+        Route::get('/reports/services', [LaundryServiceReportController::class, 'index'])->name('reports.services');
+        Route::get('/reports/services/pdf', [LaundryServiceReportController::class, 'pdf'])->name('reports.services.pdf');
+        Route::get('/reports/daily', [DailyReportController::class, 'index'])->name('reports.daily');
+        Route::get('/reports/daily/pdf', [DailyReportController::class, 'pdf'])->name('reports.daily.pdf');
         Route::get('/reports/summary/daily', [SummaryReportController::class, 'daily'])->name('reports.summary.daily');
         Route::get('/reports/summary/employee-branch', [SummaryReportController::class, 'employeeBranch'])->name('reports.summary.employee-branch');
         Route::get('/reports/summary/branch', [SummaryReportController::class, 'branch'])->name('reports.summary.branch');

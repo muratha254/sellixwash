@@ -31,7 +31,7 @@
                         <th>Product Name</th>
                         <th>Description</th>
                         <th>Sales Price</th>
-                        <th>Prod. Cost</th>
+                        @if(can_view_item_buying_price())<th>Prod. Cost</th>@endif
                         <th>Status</th>
                         <th>Branch</th>
                         <th class="sx-no-export">Action</th>
@@ -44,7 +44,7 @@
                             <td>{{ optional($row->product)->name }}</td>
                             <td>{{ $row->description }}</td>
                             <td data-order="{{ optional($row->product)->selling_price }}">{{ number_format((float) optional($row->product)->selling_price, 2) }}</td>
-                            <td data-order="{{ $row->production_cost }}">{{ number_format((float) $row->production_cost, 2) }}</td>
+                            @if(can_view_item_buying_price())<td data-order="{{ $row->production_cost }}">{{ number_format((float) $row->production_cost, 2) }}</td>@endif
                             <td><span class="sx-status-active">{{ $row->is_active ? 'Active' : 'Inactive' }}</span></td>
                             <td>{{ optional($row->branch)->name }}</td>
                             <td>

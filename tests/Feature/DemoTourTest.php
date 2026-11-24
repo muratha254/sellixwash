@@ -114,12 +114,12 @@ class DemoTourTest extends TestCase
             'manage_stock' => 1,
             'for_sale' => 1,
             'opening_stock' => 4,
-        ])->assertRedirect(route('products.index'));
+        ])->assertRedirect(route('dashboard'));
         $product = Product::query()->withoutGlobalScope('company')->where('company_id', $companyId)->where('name', 'Tour Biscuits')->firstOrFail();
         $this->postJson(route('demo.tour'), ['action' => 'sync'])->assertJsonPath('step.key', 'stock');
 
-        $this->get(route('products.index'))->assertOk()->assertSee('Tour Biscuits');
-        $this->postJson(route('demo.tour'), ['action' => 'seen', 'route' => 'products.index'])
+        $this->get(route('stock.manager'))->assertOk()->assertSee('Tour Biscuits');
+        $this->postJson(route('demo.tour'), ['action' => 'seen', 'route' => 'stock.manager'])
             ->assertJsonPath('step.key', 'purchase');
 
         $beforePurchase = $this->onHand($companyId, $branchId, $product->id);

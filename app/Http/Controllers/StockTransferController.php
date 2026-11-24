@@ -54,9 +54,11 @@ class StockTransferController extends Controller
             'products' => $products,
             'destinationBranches' => \App\Models\Branch::query()->where('is_active', true)->orderBy('name')->get(),
             'selectedBranchId' => $this->currentBranchId(),
-            'productCosts' => $products->mapWithKeys(function (Product $product) {
-                return [$product->id => (float) $product->purchase_price];
-            }),
+            'productCosts' => can_view_item_buying_price()
+                ? $products->mapWithKeys(function (Product $product) {
+                    return [$product->id => (float) $product->purchase_price];
+                })
+                : collect(),
         ]));
     }
 
@@ -89,7 +91,9 @@ class StockTransferController extends Controller
                         'product_id' => $product->id,
                         'product_variant_id' => $line['product_variant_id'] ?? null,
                         'quantity' => round((float) $line['quantity'], 4),
-                        'unit_cost' => round((float) ($line['unit_cost'] ?? $product->purchase_price), 4),
+                        'unit_cost' => round((float) (can_view_item_buying_price()
+                            ? ($line['unit_cost'] ?? $product->purchase_price)
+                            : $product->purchase_price), 4),
                     ]);
                 }
 

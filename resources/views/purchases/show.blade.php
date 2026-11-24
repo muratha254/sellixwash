@@ -78,16 +78,18 @@
                 <tr>
                     <th>#</th>
                     <th>Item Name</th>
-                    <th>Purchase Price</th>
+                    @if(can_view_item_buying_price())<th>Purchase Price</th>@endif
                     <th>Ordered Qty</th>
                     <th>Received Qty</th>
                     <th>Tax</th>
-                    <th>Tax Amt</th>
+                    @if(can_view_item_buying_price())<th>Tax Amt</th>@endif
                     <th>Expense</th>
                     <th>Discount</th>
+                    @if(can_view_item_buying_price())
                     <th>Unit Cost (pur)</th>
                     <th>LP Total</th>
                     <th>Invoice Total</th>
+                    @endif
                 </tr>
             </thead>
             <tbody>
@@ -120,25 +122,29 @@
                     <tr>
                         <td>{{ $loop->iteration }}.</td>
                         <td>{{ optional($product)->name ?: $item->description }}</td>
+                        @if(can_view_item_buying_price())
                         <td>
                             {{ $money($cost) }}
                             <div class="sx-recv-price">Receiving Price: {{ number_format((float) $item->selling_price, 2) }}</div>
                         </td>
+                        @endif
                         <td>{{ $qty($ordered) }}</td>
                         <td>{{ $qty($received) }}</td>
                         <td>{{ $taxText }}</td>
-                        <td>{{ $money($lineTax) }}</td>
+                        @if(can_view_item_buying_price())<td>{{ $money($lineTax) }}</td>@endif
                         <td>{{ $money($lineExp) }}</td>
                         <td>{{ $lineDisc > 0 ? $money($lineDisc) : '-' }}</td>
+                        @if(can_view_item_buying_price())
                         <td>{{ $money($cost) }}</td>
                         <td>{{ number_format($lineLp, 2) }}</td>
                         <td>{{ number_format($lineInv, 2) }}</td>
+                        @endif
                     </tr>
                 @empty
                     <tr><td colspan="12">No items.</td></tr>
                 @endforelse
             </tbody>
-            @if($purchase->items->isNotEmpty())
+            @if($purchase->items->isNotEmpty() && can_view_item_buying_price())
                 <tfoot>
                     <tr>
                         <th colspan="3" class="text-right">Total</th>
@@ -159,15 +165,18 @@
 
     <div class="row sx-invoice-summary">
         <div class="col-md-6">
+            @if(can_view_item_buying_price())
             <div class="sx-invoice-note-row">
                 <span>Discount on All</span>
                 <strong>: {{ number_format((float) $purchase->discount_amount, 2) }} (Fixed)</strong>
             </div>
+            @endif
             <div class="sx-invoice-note-row">
                 <span>Note</span>
                 <strong>: {{ $purchase->notes }}</strong>
             </div>
         </div>
+        @if(can_view_item_buying_price())
         <div class="col-md-6">
             <div class="sx-invoice-totals">
                 <div><span>Subtotal</span><strong>{{ $money($purchase->subtotal) }}</strong></div>
@@ -176,6 +185,7 @@
                 <div class="sx-invoice-grand"><span>Grand Total</span><strong>{{ $money($purchase->total) }}</strong></div>
             </div>
         </div>
+        @endif
     </div>
 
     <div class="row">
@@ -232,7 +242,7 @@
                     <th>Receiving Date</th>
                     <th>Received By</th>
                     <th>Serial No</th>
-                    <th>Value</th>
+                    @if(can_view_item_buying_price())<th>Value</th>@endif
                 </tr>
             </thead>
             <tbody>
@@ -251,7 +261,7 @@
                         <td>{{ optional($receipt->received_at)->format('d-m-Y') }}</td>
                         <td>{{ optional($receipt->user)->name ?: '-' }}</td>
                         <td>{{ $receipt->number }}</td>
-                        <td>{{ $money($grnValue) }}</td>
+                        @if(can_view_item_buying_price())<td>{{ $money($grnValue) }}</td>@endif
                     </tr>
                 @empty
                     <tr><td colspan="5" class="sx-none-found">No Record found</td></tr>

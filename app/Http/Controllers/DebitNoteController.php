@@ -81,7 +81,16 @@ class DebitNoteController extends Controller
     {
         $this->authorizePermission('purchases.return');
 
-        return response()->json($returns->returnablePayload($purchase));
+        $payload = $returns->returnablePayload($purchase);
+        if (! can_view_item_buying_price()) {
+            $payload['items'] = collect($payload['items'])->map(function (array $item) {
+                unset($item['unit_cost']);
+
+                return $item;
+            })->all();
+        }
+
+        return response()->json($payload);
     }
 
     public function store(Request $request, PurchaseReturnService $returns)

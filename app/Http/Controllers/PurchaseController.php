@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\NegativeStockException;
+use App\Models\Branch;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptItem;
 use App\Models\Payment;
@@ -34,6 +35,28 @@ class PurchaseController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $pendingPayments = round($purchases->reject(function ($purchase) {
+            return $purchase->status === PurchaseOrder::STATUS_CANCELLED;
+        })->sum(function ($purchase) {
+            return max(0, (float) $purchase->total - (float) $purchase->paid_amount);
+        }), 2);
+
+        $oldLines = [];
+        foreach (old('items', []) as $line) {
+            if (empty($line['product_id'])) {
+                continue;
+            }
+            $product = Product::query()->find($line['product_id']);
+            $oldLines[] = [
+                'id' => (int) $line['product_id'],
+                'name' => $product ? $product->name : 'Item',
+                'quantity' => (float) ($line['quantity'] ?? 1),
+                'rate' => (float) ($line['unit_cost'] ?? ($product->purchase_price ?? 0)),
+                'discount' => (float) ($line['discount_percent'] ?? 0),
+                'tax' => (float) ($line['tax_rate'] ?? 0),
+            ];
+        }
+
         return view('purchases.index', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'purchases.index',
             'purchases' => $purchases,
@@ -41,6 +64,16 @@ class PurchaseController extends Controller
             'canUpdate' => auth()->user()->hasPermission('purchases.update'),
             'purchaseStatuses' => config('sellix.purchase_statuses', []),
             'paymentMethods' => config('sellix.payment_methods', []),
+            'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(),
+            'supplierCount' => Supplier::query()->where('is_active', true)->count(),
+            'purchaseCount' => $purchases->count(),
+            'purchaseTotal' => round((float) $purchases->sum('total'), 2),
+            'pendingPayments' => $pendingPayments,
+            'currencySymbol' => optional(auth()->user()->company)->currency_symbol ?: 'KSh',
+            'branchName' => optional(Branch::query()->find($this->currentBranchId()))->name ?: 'Store',
+            'canSeeCost' => can_view_item_buying_price(),
+            'searchUrl' => route('products.search'),
+            'oldLines' => $oldLines,
         ]));
     }
 

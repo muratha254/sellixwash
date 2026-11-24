@@ -24,8 +24,8 @@ class SellixCoreSeeder extends Seeder
     public function run()
     {
         $company = Company::query()->create([
-            'name' => 'Sellix POS',
-            'slug' => 'sellix-pos',
+            'name' => 'Laundry System',
+            'slug' => 'laundry-system',
             'address' => '',
             'city' => '',
             'country' => 'Kenya',
@@ -52,11 +52,13 @@ class SellixCoreSeeder extends Seeder
         ]);
 
         foreach (PermissionCatalog::permissions() as $name => $meta) {
-            Permission::query()->create([
-                'name' => $name,
-                'display_name' => $meta['label'],
-                'module' => $meta['module'],
-            ]);
+            Permission::query()->firstOrCreate(
+                ['name' => $name],
+                [
+                    'display_name' => $meta['label'],
+                    'module' => $meta['module'],
+                ]
+            );
         }
 
         $permissionIds = Permission::query()->pluck('id', 'name');
@@ -112,7 +114,7 @@ class SellixCoreSeeder extends Seeder
             'tax_inclusive' => '1',
             'allow_pos_discount' => '1',
             'default_customer' => 'walk_in',
-            'powered_by' => 'Powered by Sellix POS',
+            'powered_by' => 'Powered by Laundry System',
             'powered_by_website' => '',
             'powered_by_email' => '',
         ];
@@ -178,7 +180,7 @@ class SellixCoreSeeder extends Seeder
             ]);
         }
 
-        $this->command->info('Sellix POS seeded. Admin: admin@mail.com / 1234');
+        $this->command->info('Laundry System seeded. Admin: admin@mail.com / 1234');
         $this->command->info('Cashier: cashier@mail.com / 1234');
 
         return $admin;

@@ -57,9 +57,9 @@
                     <thead>
                         <tr>
                             <th>Items</th>
-                            <th style="width:140px;">Unit Price</th>
+                            @if(can_view_item_buying_price())<th style="width:140px;">Unit Price</th>@endif
                             <th style="width:120px;">Qty</th>
-                            <th style="width:140px;">Sub Total</th>
+                            @if(can_view_item_buying_price())<th style="width:140px;">Sub Total</th>@endif
                             <th>Description</th>
                         </tr>
                     </thead>
@@ -79,6 +79,7 @@
 @push('scripts')
 <script>
 (function ($) {
+    var canViewCost = @json(can_view_item_buying_price());
     function renderItems(items, factor) {
         var body = $('#sx-prod-items tbody').empty();
         items.forEach(function (item, i) {
@@ -87,9 +88,9 @@
             body.append(
                 '<tr>'+
                 '<td><input type="hidden" name="items['+i+'][product_id]" value="'+item.product_id+'">'+item.name+'</td>'+
-                '<td><input type="number" step="0.01" name="items['+i+'][unit_price]" class="form-control" value="'+item.unit_price+'" readonly></td>'+
+                (canViewCost ? '<td><input type="number" step="0.01" name="items['+i+'][unit_price]" class="form-control" value="'+item.unit_price+'" readonly></td>' : '')+
                 '<td><input type="number" step="0.0001" name="items['+i+'][quantity]" class="form-control" value="'+qty+'" readonly></td>'+
-                '<td><input type="text" class="form-control" value="'+sub.toFixed(2)+'" readonly></td>'+
+                (canViewCost ? '<td><input type="text" class="form-control" value="'+sub.toFixed(2)+'" readonly></td>' : '')+
                 '<td><input type="text" name="items['+i+'][description]" class="form-control" value="'+(item.description||'')+'"></td>'+
                 '</tr>'
             );

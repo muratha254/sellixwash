@@ -1,5 +1,5 @@
 const APP_VERSION = '__APP_VERSION__';
-const CACHE_NAME = 'sellix-app-cache-v5';
+const CACHE_NAME = 'sellix-app-cache-v6';
 const PAGE_CACHE = 'sellix-pages-v1';
 
 const PRECACHE_URLS = [
@@ -19,6 +19,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(function () {})
   );
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -50,9 +51,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   if (request.method !== 'GET') {
-    if (isNavigation(request)) {
-      event.respondWith(fetch(request).catch(() => offlinePage()));
-    }
     return;
   }
 

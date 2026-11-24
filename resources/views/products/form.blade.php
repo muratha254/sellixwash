@@ -9,16 +9,16 @@
     $taxInclusive = old('tax_inclusive', $product->tax_inclusive ? '1' : '0');
 @endphp
 
-@section('title', 'Items')
+@section('title', $isEdit ? 'Edit Service' : 'New Service')
 
 @section('content')
 @include('layouts.partials.page-header', [
-    'title' => 'Items',
-    'subtitle' => 'Add/Update Items',
-    'backUrl' => route('products.index'),
+    'title' => $isEdit ? 'Edit Service' : 'New Service',
+    'subtitle' => 'Add or update a laundry service',
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
-        ['label' => 'Items List', 'url' => route('products.index')],
+        ['label' => 'Services', 'url' => route('products.create')],
         ['label' => 'Items'],
     ],
 ])
@@ -185,7 +185,7 @@
             <div id="sx-variation-builder" hidden>
                 <input type="hidden" name="variation_payload" id="sx-variation-payload" value="">
                 <div class="sx-orange-bar">Variation attributes</div>
-                <p class="help-block">Name each attribute yourself, then list its values. Sellix builds one stock item for every combination.</p>
+                <p class="help-block">Name each attribute yourself, then list its values. The system builds one stock item for every combination.</p>
                 <div id="sx-variation-attributes"></div>
                 <button type="button" class="btn btn-default btn-sm" id="sx-add-attribute">Add attribute</button>
                 <div id="sx-variation-warning" class="text-danger" style="margin-top:8px;"></div>
@@ -419,7 +419,7 @@
 
             <div class="sx-form-actions">
                 <button type="submit" class="btn btn-success">Save</button>
-                <a href="{{ route('products.index') }}" class="btn btn-warning">Close</a>
+                <a href="{{ route('dashboard') }}" class="btn btn-warning">Close</a>
             </div>
         </div>
     </div>

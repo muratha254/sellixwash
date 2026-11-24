@@ -77,8 +77,10 @@
                         <th>#</th>
                         <th>Product</th>
                         <th class="text-right">Qty</th>
+                        @if(can_view_item_buying_price())
                         <th class="text-right">Unit Cost</th>
                         <th class="text-right">Line Total</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -91,8 +93,10 @@
                             <td>{{ $i + 1 }}</td>
                             <td>{{ optional($item->product)->name }}</td>
                             <td class="text-right">{{ number_format($qty, 4) }}</td>
+                            @if(can_view_item_buying_price())
                             <td class="text-right">{{ number_format($cost, 4) }}</td>
                             <td class="text-right">{{ number_format($qty * $cost, 2) }}</td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

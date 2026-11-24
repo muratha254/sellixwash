@@ -23,6 +23,7 @@ class Customer extends Model
         'assigned_to',
         'type',
         'name',
+        'customer_code',
         'phone',
         'mobile',
         'email',
@@ -40,6 +41,11 @@ class Customer extends Model
         'notes',
         'is_walk_in',
         'is_active',
+        'portal_pin',
+    ];
+
+    protected $hidden = [
+        'portal_pin',
     ];
 
     protected $casts = [
@@ -83,6 +89,22 @@ class Customer extends Model
     public function quotations()
     {
         return $this->hasMany(Quotation::class);
+    }
+
+    public function displayCode(): string
+    {
+        if ($this->customer_code) {
+            return $this->customer_code;
+        }
+
+        return 'CC' . str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    public function codeNumber(): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) ($this->customer_code ?: $this->id));
+
+        return $digits === '' ? '' : (string) ((int) $digits);
     }
 
     public function creditAmount(): float

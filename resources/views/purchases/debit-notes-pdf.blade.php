@@ -26,9 +26,9 @@
         <tr>
             <td width="42%">
                 @if(!empty($logo_pdf_path) && file_exists($logo_pdf_path))
-                    <img src="{{ $logo_pdf_path }}" alt="{{ $systemName ?? 'Sellix POS' }}">
+                    <img src="{{ $logo_pdf_path }}" alt="{{ $systemName ?? 'Laundry System' }}">
                 @else
-                    <div class="logo">Sellix <span class="logo-sub">POS</span></div>
+                    <div class="logo">Laundry <span class="logo-sub">System</span></div>
                 @endif
             </td>
             <td class="company">

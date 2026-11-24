@@ -10,7 +10,7 @@
 @include('layouts.partials.page-header', [
     'title' => 'Brands List',
     'subtitle' => 'View/Search Items Brand',
-    'backUrl' => route('products.index'),
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
         ['label' => 'Brands List'],

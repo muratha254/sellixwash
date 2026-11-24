@@ -9,7 +9,7 @@
 @section('content')
 @include('layouts.partials.page-header', [
     'title' => 'Items Price Change',
-    'backUrl' => route('products.index'),
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
         ['label' => 'Items Price Change'],

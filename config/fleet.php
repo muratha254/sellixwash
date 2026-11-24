@@ -12,8 +12,8 @@ return [
     |
     */
 
-    'system_name' => env('FLEET_SYSTEM_NAME', 'Sellix POS'),
+    'system_name' => env('FLEET_SYSTEM_NAME', 'Laundry System'),
 
-    'system_short_name' => env('FLEET_SYSTEM_SHORT_NAME', 'Sellix POS'),
+    'system_short_name' => env('FLEET_SYSTEM_SHORT_NAME', 'Laundry'),
 
 ];

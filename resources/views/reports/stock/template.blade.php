@@ -73,7 +73,7 @@
                         <th>Product Name</th>
                         <th>Sku</th>
                         <th>Category</th>
-                        <th class="text-right">Buying Price</th>
+                        @if(can_view_item_buying_price())<th class="text-right">Buying Price</th>@endif
                         <th class="text-right">Selling Price</th>
                         <th class="text-right">Wholesale Price</th>
                         <th class="text-right">Promotion Price</th>
@@ -93,7 +93,7 @@
                             <td>{{ $row['product_name'] }}</td>
                             <td>{{ $row['sku'] }}</td>
                             <td>{{ $row['category'] }}</td>
-                            <td class="text-right">{{ number_format($row['buying_price'], 2) }}</td>
+                            @if(can_view_item_buying_price())<td class="text-right">{{ number_format($row['buying_price'], 2) }}</td>@endif
                             <td class="text-right">{{ number_format($row['selling_price'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['wholesale_price'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['promo_price'], 2) }}</td>

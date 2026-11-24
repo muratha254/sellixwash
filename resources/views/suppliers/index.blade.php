@@ -17,6 +17,8 @@
     ],
 ])
 
+@include('purchases.partials.section-tabs')
+
 <div class="sx-box sx-items-card">
     <div class="sx-items-toolbar">
         <div class="sx-toolbar-actions">
@@ -30,7 +32,7 @@
             @endif
         </div>
         @if($canCreate)
-            <a href="{{ route('suppliers.create') }}" class="btn sx-btn-aqua"><i class="fa fa-plus"></i> New Supplier</a>
+            <button type="button" class="btn sx-btn-aqua" id="su-open"><i class="fa fa-plus"></i> New Supplier</button>
         @endif
     </div>
 
@@ -143,6 +145,58 @@
         </form>
     </div>
 </div>
+@endif
+
+@if($canCreate)
+<div class="su-pop" id="su-pop" @if(! $errors->any() || old('file')) hidden @endif>
+    <form class="su-dialog" method="post" action="{{ route('suppliers.store') }}">
+        @csrf
+        <div class="su-head">
+            <h3>New Supplier</h3>
+            <div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-default" data-su-close>Close</button>
+            </div>
+        </div>
+        @if($errors->any() && ! old('file'))
+            <p style="color:#dd4b39;">{{ $errors->first() }}</p>
+        @endif
+        <label for="su-name">Supplier Name</label>
+        <input id="su-name" name="name" value="{{ old('name') }}" required>
+        <label for="su-phone">Phone No.</label>
+        <input id="su-phone" name="phone" value="{{ old('phone') }}" required>
+        <label for="su-email">Email Address</label>
+        <input id="su-email" type="email" name="email" value="{{ old('email') }}">
+        <label for="su-address">Address</label>
+        <textarea id="su-address" name="address">{{ old('address') }}</textarea>
+        <label for="su-opening">Opening Balance</label>
+        <input id="su-opening" type="number" step="0.01" name="opening_balance" value="{{ old('opening_balance', '0') }}">
+        <p class="su-more"><a href="{{ route('suppliers.create') }}">More details</a></p>
+    </form>
+</div>
+<style>
+    .su-pop { position: fixed; inset: 0; z-index: 3000; background: rgba(17, 24, 39, .45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow: auto; }
+    .su-pop[hidden] { display: none !important; }
+    .su-dialog { width: min(460px, 100%); background: #fff; border-radius: 10px; padding: 16px 18px 18px; }
+    .su-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .su-head h3 { margin: 0; }
+    .su-dialog label { display: block; margin: 8px 0 4px; color: #6b7280; font-size: 12px; }
+    .su-dialog input, .su-dialog textarea { width: 100%; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; }
+    .su-dialog textarea { height: 68px; }
+    .su-more { margin: 10px 0 0; }
+</style>
+<script>
+(function () {
+    var pop = document.getElementById('su-pop');
+    var open = document.getElementById('su-open');
+    if (!pop || !open) return;
+    document.body.appendChild(pop);
+    open.addEventListener('click', function () { pop.hidden = false; var name = document.getElementById('su-name'); if (name) name.focus(); });
+    pop.addEventListener('click', function (event) {
+        if (event.target === pop || event.target.hasAttribute('data-su-close')) pop.hidden = true;
+    });
+})();
+</script>
 @endif
 @endsection
 

@@ -23,10 +23,13 @@ class SidebarMenuTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('menu-label">Dashboard', false)
-            ->assertSee('menu-label">Items/Products', false)
-            ->assertSee('menu-label">Users Management', false)
+            ->assertSee('menu-label">Item Master', false)
+            ->assertSee('menu-label">User Management', false)
             ->assertSee('menu-label">Human Resource', false)
             ->assertSee('menu-label">Reports Manager', false)
+            ->assertSee('menu-label">Purchase', false)
+            ->assertSee('Purchase List', false)
+            ->assertSee(route('suppliers.index'), false)
             ->assertSee('Sales Reports', false);
     }
 
@@ -36,11 +39,11 @@ class SidebarMenuTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('menu-label">Dashboard', false)
-            ->assertSee('>POS<', false)
-            ->assertSee('Sales List', false)
+            ->assertDontSee('menu-label">Transaction Entry', false)
+            ->assertSee('menu-label">Transaction Report', false)
             ->assertSee('Change Password', false)
             ->assertDontSee('menu-label">Purchase', false)
-            ->assertDontSee('Users Management', false)
+            ->assertDontSee('User Management', false)
             ->assertDontSee('Chart of Accounts', false)
             ->assertDontSee('Human Resource', false)
             ->assertDontSee('Reports Manager', false);
@@ -59,7 +62,7 @@ class SidebarMenuTest extends TestCase
             ->assertSee('Purchase Report', false)
             ->assertDontSee('Employee Clearance', false)
             ->assertDontSee('Tax Report', false)
-            ->assertDontSee('Users Management', false);
+            ->assertDontSee('User Management', false);
 
         $this->get(route('reports.sales.sales'))->assertForbidden();
         $this->get(route('reports.stock.stock'))->assertOk();
@@ -85,8 +88,8 @@ class SidebarMenuTest extends TestCase
             ->assertSee('>Change Password', false)
             ->assertSee('menu-label">Sign out', false)
             ->assertDontSee('menu-label">Dashboard', false)
-            ->assertDontSee('menu-label">Items/Products', false)
-            ->assertDontSee('Users Management', false)
+            ->assertDontSee('menu-label">Item Master', false)
+            ->assertDontSee('User Management', false)
             ->assertDontSee('Company Profile', false);
 
         $this->get(route('dashboard'))->assertForbidden();

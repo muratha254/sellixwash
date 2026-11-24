@@ -10,7 +10,7 @@
 @include('layouts.partials.page-header', [
     'title' => 'Stocks Running low',
     'subtitle' => 'View/Search Items',
-    'backUrl' => route('products.index'),
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
         ['label' => 'Stocks Running low'],

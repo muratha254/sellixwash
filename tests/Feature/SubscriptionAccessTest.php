@@ -141,8 +141,8 @@ class SubscriptionAccessTest extends TestCase
         $this->company->unsetRelation('subscription');
 
         $this->actingAsAdmin()
-            ->get(route('products.index'))
+            ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Items/Products');
+            ->assertSee('menu-label">Item Master', false);
     }
 }

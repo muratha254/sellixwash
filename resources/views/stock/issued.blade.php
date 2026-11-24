@@ -50,8 +50,10 @@
                         <th>SN</th>
                         <th>Item Name</th>
                         <th>Qty</th>
+                        @if(can_view_item_buying_price())
                         <th>Cost Price</th>
                         <th>Total</th>
+                        @endif
                         <th>Posted By</th>
                         <th>Date</th>
                         <th>Branch</th>
@@ -69,8 +71,10 @@
                             <td data-order="{{ $movement->id }}">{{ $movement->id }}</td>
                             <td>{{ optional($movement->product)->name }}</td>
                             <td data-order="{{ $qty }}">{{ rtrim(rtrim(number_format($qty, 2, '.', ''), '0'), '.') }}</td>
+                            @if(can_view_item_buying_price())
                             <td data-order="{{ $cost }}">{{ number_format($cost, 2) }}</td>
                             <td data-order="{{ $total }}">{{ number_format($total, 2) }}</td>
+                            @endif
                             <td>{{ optional($movement->user)->name }}</td>
                             <td data-order="{{ optional($movement->occurred_at)->timestamp ?: $movement->created_at->timestamp }}">
                                 {{ format_fleet_date($movement->occurred_at ?: $movement->created_at) }}

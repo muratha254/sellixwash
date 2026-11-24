@@ -26,10 +26,8 @@ class CashierOwnSalesTest extends TestCase
         $this->actingAsCashier()
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('KSh 110.00', false)
-            ->assertSee('KSh 30.00', false)
-            ->assertDontSee('KSh 610.00', false)
-            ->assertDontSee('KSh 230.00', false)
+            ->assertSee('data-metric="transactions">2<', false)
+            ->assertDontSee('data-metric="transactions">3<', false)
             ->assertDontSee('SL-OTHER', false);
 
         $this->actingAsCashier()
@@ -46,8 +44,7 @@ class CashierOwnSalesTest extends TestCase
         $this->actingAsAdmin()
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('KSh 610.00', false)
-            ->assertSee('KSh 230.00', false);
+            ->assertSee('data-metric="transactions">3<', false);
     }
 
     private function makeSale(int $userId, string $number, float $total, float $paid, string $paymentStatus): Sale

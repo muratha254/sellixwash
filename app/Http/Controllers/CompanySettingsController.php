@@ -166,7 +166,7 @@ class CompanySettingsController extends Controller
 
         $company = $user->company;
         $tab = $request->input('tab', 'basic');
-        if (! in_array($tab, ['basic', 'receipt', 'till'], true)) {
+        if (! in_array($tab, ['basic', 'receipt', 'till', 'messages'], true)) {
             $tab = 'basic';
         }
 
@@ -183,6 +183,14 @@ class CompanySettingsController extends Controller
             'counties' => SettingLookup::query()->ofType(SettingLookup::TYPE_COUNTY)->where('is_active', true)->orderBy('name')->get(),
             'cities' => SettingLookup::query()->ofType(SettingLookup::TYPE_CITY)->where('is_active', true)->orderBy('name')->get(),
             'canUpdate' => $user->hasPermission('settings.company'),
+            'messaging' => [
+                'sms_enabled' => $settings->get($company->id, 'sms_enabled', '0'),
+                'sms_username' => $settings->get($company->id, 'sms_username', ''),
+                'sms_sender' => $settings->get($company->id, 'sms_sender', ''),
+                'sms_sandbox' => $settings->get($company->id, 'sms_sandbox', '0'),
+                'sms_ready_template' => $settings->get($company->id, 'sms_ready_template', 'Hello {name}, your laundry order {order} is ready for collection at {company}.'),
+                'sms_api_key_set' => trim((string) $settings->get($company->id, 'sms_api_key', '')) !== '',
+            ],
         ]));
     }
 
@@ -272,6 +280,28 @@ class CompanySettingsController extends Controller
             ], 'receipt');
 
             return redirect()->route('settings.company', ['tab' => 'receipt'])->with('success', 'Receipt settings saved.');
+        }
+
+        if ($tab === 'messages') {
+            $data = $request->validate([
+                'sms_username' => 'nullable|string|max:80',
+                'sms_api_key' => 'nullable|string|max:255',
+                'sms_sender' => 'nullable|string|max:20',
+                'sms_ready_template' => 'nullable|string|max:320',
+            ]);
+            $values = [
+                'sms_enabled' => $request->boolean('sms_enabled') ? '1' : '0',
+                'sms_sandbox' => $request->boolean('sms_sandbox') ? '1' : '0',
+                'sms_username' => trim((string) ($data['sms_username'] ?? '')),
+                'sms_sender' => trim((string) ($data['sms_sender'] ?? '')),
+                'sms_ready_template' => trim((string) ($data['sms_ready_template'] ?? '')),
+            ];
+            if (trim((string) ($data['sms_api_key'] ?? '')) !== '') {
+                $values['sms_api_key'] = trim((string) $data['sms_api_key']);
+            }
+            $settings->setMany($company->id, $values, 'messages');
+
+            return redirect()->route('settings.company', ['tab' => 'messages'])->with('success', 'Message settings saved.');
         }
 
         if ($tab === 'till') {
@@ -418,7 +448,7 @@ class CompanySettingsController extends Controller
             'grn_prefix' => 'GRN-',
             'expense_prefix' => 'EXP-',
             'receipt_paper_size' => '80mm',
-            'powered_by' => 'Powered by Sellix POS',
+            'powered_by' => 'Powered by Laundry System',
             'powered_by_website' => '',
             'powered_by_email' => '',
         ];

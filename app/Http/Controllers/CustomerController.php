@@ -21,7 +21,20 @@ class CustomerController extends Controller
     {
         $this->authorizePermission('customers.view');
 
-        return view('customers.index', array_merge(fleet_shared_view_data(), $this->listData(false)));
+        $customers = Customer::query()
+            ->where('is_walk_in', false)
+            ->orderBy('customer_code')
+            ->orderBy('name')
+            ->get();
+
+        return view('customers.index', array_merge(fleet_shared_view_data(), [
+            'activeMenu' => 'customers.index',
+            'customers' => $customers,
+            'nextCustomerCode' => $this->nextCustomerCode(),
+            'canCreate' => auth()->user()->hasPermission('customers.create'),
+            'canUpdate' => auth()->user()->hasPermission('customers.update'),
+            'canDelete' => auth()->user()->hasPermission('customers.delete'),
+        ]));
     }
 
     public function archived()
@@ -64,6 +77,25 @@ class CustomerController extends Controller
         return redirect()->route('customers.index')->with('success', 'Customer saved.');
     }
 
+    public function storeMaster(Request $request)
+    {
+        $this->authorizePermission('customers.create');
+
+        $customer = Customer::query()->create($this->masterPayload($request));
+
+        return redirect()->route('customers.index')->with('success', $customer->name . ' saved.');
+    }
+
+    public function updateMaster(Request $request, Customer $customer)
+    {
+        $this->authorizePermission('customers.update');
+        abort_if($customer->is_walk_in, 422, 'The walk-in customer cannot be edited here.');
+
+        $customer->update($this->masterPayload($request, $customer));
+
+        return redirect()->route('customers.index')->with('success', 'Customer updated.');
+    }
+
     public function edit(Customer $customer)
     {
         $this->authorizePermission('customers.update');
@@ -99,7 +131,7 @@ class CustomerController extends Controller
 
         $customer->delete();
 
-        return redirect()->route('customers.archived')->with('success', 'Customer archived.');
+        return redirect()->route('customers.index')->with('success', 'Customer deleted.');
     }
 
     public function restore(int $customer)
@@ -416,6 +448,76 @@ class CustomerController extends Controller
         $data['category_id'] = $data['category_id'] ?? null;
 
         return $data;
+    }
+
+    private function masterPayload(Request $request, ?Customer $customer = null): array
+    {
+        $companyId = (int) auth()->user()->company_id;
+        $data = $request->validate([
+            'customer_name' => 'required|string|max:255',
+            'mobile' => 'nullable|string|max:64',
+            'address' => 'nullable|string|max:2000',
+            'portal_pin' => 'nullable|digits:4',
+        ]);
+
+        $code = $customer
+            ? ($customer->customer_code ?: $customer->displayCode())
+            : $this->nextCustomerCode();
+
+        $mobile = trim((string) ($data['mobile'] ?? ''));
+        $address = trim((string) ($data['address'] ?? ''));
+        $payload = [
+            'name' => mb_strtoupper(trim($data['customer_name'])),
+            'customer_code' => $code,
+            'phone' => $mobile !== '' ? $mobile : null,
+            'mobile' => $mobile !== '' ? $mobile : null,
+            'address' => $address !== '' ? $address : null,
+        ];
+
+        $pin = trim((string) ($data['portal_pin'] ?? ''));
+        if ($pin !== '') {
+            $payload['portal_pin'] = \Illuminate\Support\Facades\Hash::make($pin);
+        }
+
+        if (! $customer) {
+            $payload['company_id'] = $companyId;
+            $payload['branch_id'] = $this->currentBranchId();
+            $payload['type'] = Customer::TYPE_REGULAR;
+            $payload['opening_balance'] = 0;
+            $payload['credit_limit'] = 0;
+            $payload['is_walk_in'] = false;
+            $payload['is_active'] = true;
+        }
+
+        return $payload;
+    }
+
+    private function nextCustomerCode(): string
+    {
+        $max = 0;
+        $rows = Customer::query()
+            ->withoutGlobalScope('branch')
+            ->withTrashed()
+            ->where('is_walk_in', false)
+            ->get(['id', 'customer_code']);
+
+        foreach ($rows as $row) {
+            $digits = preg_replace('/\D+/', '', (string) ($row->customer_code ?: $row->id));
+            $max = max($max, (int) $digits);
+        }
+
+        $number = $max;
+        do {
+            $number++;
+            $code = 'CC' . str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+            $taken = Customer::query()
+                ->withoutGlobalScope('branch')
+                ->withTrashed()
+                ->where('customer_code', $code)
+                ->exists();
+        } while ($taken);
+
+        return $code;
     }
 
     private function storeImage(Request $request): ?string

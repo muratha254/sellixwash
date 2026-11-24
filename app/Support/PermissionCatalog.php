@@ -74,7 +74,7 @@ class PermissionCatalog
 
             'products.delete' => ['module' => 'products', 'label' => 'Delete products'],
 
-            'products.view_cost' => ['module' => 'products', 'label' => 'View product cost prices'],
+            'products.view_cost' => ['module' => 'products', 'label' => 'View Item Buying Price'],
 
 
 

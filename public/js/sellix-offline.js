@@ -353,7 +353,7 @@
             return {
                 number: number,
                 customer: customerLabel(),
-                company: meta('sx-company-name') || 'Sellix POS',
+                company: meta('sx-company-name') || 'Laundry System',
                 lines: lines,
                 total: Math.round(total * 100) / 100,
                 provisional: true
@@ -780,7 +780,7 @@
         }).join('');
         var html = '<!DOCTYPE html><html><head><title>' + escapeHtml(preview.number || 'Receipt') + '</title>'
             + '<style>body{font-family:Arial,sans-serif;width:280px;margin:12px auto;color:#111}h1{font-size:16px;text-align:center}p,td{font-size:12px}table{width:100%;border-collapse:collapse}td{padding:3px 0}.note{text-align:center;font-weight:700}</style></head><body>'
-            + '<h1>' + escapeHtml(preview.company || 'Sellix POS') + '</h1>'
+            + '<h1>' + escapeHtml(preview.company || 'Laundry System') + '</h1>'
             + '<p class="note">PROVISIONAL — NOT YET SYNCED</p>'
             + '<p>No: ' + escapeHtml(preview.number || '') + '<br>Customer: ' + escapeHtml(preview.customer || '') + '</p>'
             + '<table>' + lines + '</table>'

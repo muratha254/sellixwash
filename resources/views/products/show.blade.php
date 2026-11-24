@@ -5,10 +5,10 @@
 @section('content')
 @include('layouts.partials.page-header', [
     'title' => 'Item profile',
-    'backUrl' => route('products.index'),
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
-        ['label' => 'Item', 'url' => route('products.index')],
+        ['label' => 'Item', 'url' => route('dashboard')],
         ['label' => 'Profile'],
     ],
 ])

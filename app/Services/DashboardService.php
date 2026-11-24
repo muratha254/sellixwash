@@ -5,15 +5,13 @@ namespace App\Services;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Expense;
-use App\Models\Product;
-use App\Models\ProductBranchStock;
+use App\Models\Payment;
 use App\Models\PurchaseOrder;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\Supplier;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 class DashboardService
 {
@@ -35,271 +33,433 @@ class DashboardService
         }
 
         $now = Carbon::now(optional($company)->timezone ?: config('app.timezone'));
-        $todayStart = $now->copy()->startOfDay();
-        $todayEnd = $now->copy()->endOfDay();
-        $monthStart = $now->copy()->startOfMonth();
-        $monthEnd = $now->copy()->endOfMonth();
-        $resolvedBranchId = $branch ? $branch->id : null;
+        $resolvedBranchId = $branch ? (int) $branch->id : null;
         $sellerId = $user->seesOwnSalesOnly() ? (int) $user->id : null;
+        $canSales = $user->hasPermission('sales.view');
+        $canCustomers = $user->hasPermission('customers.view');
 
-        $salesQuery = Sale::query()
-            ->where('status', Sale::STATUS_COMPLETED)
-            ->when($resolvedBranchId, function ($query) use ($resolvedBranchId) {
-                $query->where('branch_id', $resolvedBranchId);
-            })
-            ->when($sellerId, function ($query) use ($sellerId) {
-                $query->where('user_id', $sellerId);
-            });
+        $received = 0.0;
+        $sent = 0.0;
+        $totalTrans = 0;
+        $weekly = $this->emptyWeek($now);
+        $topItems = [];
+        $topCustomers = [];
+        $dueStock = [];
+        $recent = [];
 
-        $todaySales = (clone $salesQuery)
-            ->whereBetween('sale_date', [$todayStart, $todayEnd])
-            ->sum('total');
-
-        $todayPaid = (clone $salesQuery)
-            ->whereBetween('sale_date', [$todayStart, $todayEnd])
-            ->sum('paid_amount');
-
-        $todayDue = (clone $salesQuery)
-            ->whereBetween('sale_date', [$todayStart, $todayEnd])
-            ->sum('balance');
-
-        $todayCount = (clone $salesQuery)
-            ->whereBetween('sale_date', [$todayStart, $todayEnd])
-            ->count();
-
-        $salesDue = (clone $salesQuery)
-            ->whereIn('payment_status', [Sale::PAYMENT_UNPAID, Sale::PAYMENT_PARTIAL])
-            ->sum('balance');
-
-        $invoiceCount = (clone $salesQuery)
-            ->whereNotNull('invoice_number')
-            ->whereBetween('sale_date', [$monthStart, $monthEnd])
-            ->count();
-
-        // Unpaid purchase balances for the active branch (matches Purchase List Balance total).
-        $purchaseDue = round((float) PurchaseOrder::query()
-            ->when($resolvedBranchId, function ($query) use ($resolvedBranchId) {
-                $query->where('branch_id', $resolvedBranchId);
-            })
-            ->whereNotIn('status', [
-                PurchaseOrder::STATUS_CANCELLED,
-                PurchaseOrder::STATUS_DRAFT,
-            ])
-            ->selectRaw('COALESCE(SUM(total - paid_amount), 0) as due')
-            ->value('due'), 2);
-
-        $monthExpenses = (float) Expense::query()
-            ->when($resolvedBranchId, function ($query) use ($resolvedBranchId) {
-                $query->where('branch_id', $resolvedBranchId);
-            })
-            ->whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
-            ->sum('amount');
-
-        $customersActive = Customer::query()->where('is_active', true)->where('is_walk_in', false)->count();
-        $customersInactive = Customer::query()->where('is_active', false)->count();
-        $suppliersActive = Supplier::query()->where('is_active', true)->count();
-        $suppliersInactive = Supplier::query()->where('is_active', false)->count();
-        $productsActive = Product::query()
-            ->availableAtBranch($resolvedBranchId)
-            ->where('is_active', true)
-            ->count();
-        $productsInactive = Product::query()
-            ->availableAtBranch($resolvedBranchId)
-            ->where('is_active', false)
-            ->count();
-
-        $lowStock = $this->lowStock($resolvedBranchId);
-        $topMovers = $this->topMovers($resolvedBranchId, $monthStart, $monthEnd, $sellerId);
-        $symbol = optional($company)->currency_symbol ?? 'Ksh';
+        if ($canSales) {
+            $totalTrans = $this->salesQuery($resolvedBranchId, $sellerId)->count();
+            $totals = $this->itemQuery($resolvedBranchId, $sellerId)
+                ->selectRaw('COALESCE(SUM(' . $this->receivedSql() . '), 0) as received, COALESCE(SUM(' . $this->sentSql() . '), 0) as sent')
+                ->first();
+            $received = (float) ($totals->received ?? 0);
+            $sent = (float) ($totals->sent ?? 0);
+            $weekly = $this->weekly($resolvedBranchId, $sellerId, $now);
+            $topItems = $this->topItems($resolvedBranchId, $sellerId);
+            $topCustomers = $this->topCustomers($resolvedBranchId, $sellerId);
+            $dueStock = $this->dueStock($resolvedBranchId, $sellerId);
+            $recent = $this->recent($resolvedBranchId, $sellerId);
+        }
 
         return [
             'company' => $company,
             'branches' => $branches,
             'branch' => $branch,
-            'currencySymbol' => $symbol,
-            'purchaseDue' => $purchaseDue,
-            'salesDue' => $salesDue,
-            'todaySales' => $todaySales,
-            'todayPaid' => $todayPaid,
-            'todayDue' => $todayDue,
-            'todayCount' => $todayCount,
-            'todayDate' => $now->format('d-m-Y'),
-            'monthExpenses' => $monthExpenses,
-            'monthLabel' => $now->format('M/Y'),
-            'customersActive' => $customersActive,
-            'customersInactive' => $customersInactive,
-            'suppliersActive' => $suppliersActive,
-            'suppliersInactive' => $suppliersInactive,
-            'productsActive' => $productsActive,
-            'productsInactive' => $productsInactive,
-            'invoiceCount' => $invoiceCount,
-            'lowStock' => $lowStock,
-            'lowStockCount' => $lowStock->count(),
-            'topMovers' => $topMovers,
-            'categorySales' => $this->categorySales($resolvedBranchId, $monthStart, $monthEnd, $sellerId),
-            'pendingSales' => $this->pendingSales($resolvedBranchId, $sellerId),
-            'barChart' => $this->monthlyBars($resolvedBranchId, $now, $sellerId),
+            'totalTrans' => $totalTrans,
+            'totalReceived' => $received,
+            'totalSent' => $sent,
+            'totalDue' => max(0, $received - $sent),
+            'totalCustomers' => $canCustomers ? $this->customerCount(false) : 0,
+            'totalHotels' => $canCustomers ? $this->customerCount(true) : 0,
+            'weekly' => $weekly,
+            'topItems' => $topItems,
+            'topCustomers' => $topCustomers,
+            'dueStock' => $dueStock,
+            'recent' => $recent,
+            'pipeline' => $this->pipeline($resolvedBranchId, $sellerId),
+            'salesGraph' => $this->salesGraph($resolvedBranchId, $sellerId, $now),
+            'salesSplit' => $this->salesSplit($resolvedBranchId, $sellerId),
+            'cashFlow' => $this->cashFlow($resolvedBranchId, $now),
+            'currencySymbol' => optional($company)->currency_symbol ?: 'KSh',
             'can' => [
-                'purchases' => $user->hasPermission('purchases.view'),
-                'sales' => $user->hasPermission('sales.view'),
-                'expenses' => $user->hasPermission('expenses.view'),
-                'customers' => $user->hasPermission('customers.view'),
-                'suppliers' => $user->hasPermission('suppliers.view'),
-                'products' => $user->hasPermission('products.view'),
-                'inventory' => $user->hasPermission('inventory.view'),
-                'pos' => $user->hasPermission('pos.view'),
+                'sales' => $canSales,
+                'customers' => $canCustomers,
             ],
         ];
     }
 
-    private function lowStock(?int $branchId): Collection
+    /**
+     * @return array<string, int>
+     */
+    private function pipeline(?int $branchId, ?int $sellerId): array
     {
-        if (! $branchId) {
-            return collect();
+        $row = $this->salesQuery($branchId, $sellerId)
+            ->where('document_type', Sale::TYPE_LAUNDRY_ORDER)
+            ->selectRaw("
+                SUM(CASE WHEN COALESCE(laundry_status, 'received') = 'received' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN laundry_status IN ('washing', 'drying') THEN 1 ELSE 0 END) as factory,
+                SUM(CASE WHEN laundry_status IN ('ironing', 'folding') THEN 1 ELSE 0 END) as ironing,
+                SUM(CASE WHEN laundry_status = 'ready' THEN 1 ELSE 0 END) as ready,
+                SUM(CASE WHEN laundry_status = 'collected' AND payment_status <> ? THEN 1 ELSE 0 END) as delivered_unpaid
+            ", [Sale::PAYMENT_PAID])
+            ->first();
+
+        return [
+            'pending' => (int) ($row->pending ?? 0),
+            'factory' => (int) ($row->factory ?? 0),
+            'ironing' => (int) ($row->ironing ?? 0),
+            'ready' => (int) ($row->ready ?? 0),
+            'delivered_unpaid' => (int) ($row->delivered_unpaid ?? 0),
+        ];
+    }
+
+    /**
+     * @return array<int, array{label: string, sales: float, costs: float}>
+     */
+    private function salesGraph(?int $branchId, ?int $sellerId, Carbon $now): array
+    {
+        $start = $now->copy()->subDays(13)->startOfDay();
+        $end = $now->copy()->endOfDay();
+        $days = [];
+        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
+            $days[$cursor->toDateString()] = [
+                'label' => $cursor->format('M j'),
+                'sales' => 0.0,
+                'costs' => 0.0,
+            ];
         }
 
-        return Product::query()
-            ->with(['category', 'brand'])
-            ->where('is_active', true)
-            ->where('manage_stock', true)
-            ->where('reorder_level', '>', 0)
-            ->whereHas('branchStock', function ($query) use ($branchId) {
-                $query->where('branch_id', $branchId)
-                    ->whereColumn('product_branch_stock.quantity', '<=', 'products.reorder_level');
-            })
-            ->orderBy('name')
-            ->limit(10)
-            ->get()
-            ->map(function (Product $product) use ($branchId) {
-                $qty = (float) ProductBranchStock::query()
-                    ->where('product_id', $product->id)
-                    ->where('branch_id', $branchId)
-                    ->sum('quantity');
+        $sales = $this->salesQuery($branchId, $sellerId)
+            ->whereBetween('sale_date', [$start, $end])
+            ->get(['sale_date', 'total']);
+        foreach ($sales as $sale) {
+            $key = Carbon::parse($sale->sale_date)->toDateString();
+            if (isset($days[$key])) {
+                $days[$key]['sales'] += (float) $sale->total;
+            }
+        }
 
-                $product->stock_on_hand = $qty;
-
-                return $product;
-            });
-    }
-
-    private function topMovers(?int $branchId, Carbon $from, Carbon $to, ?int $sellerId = null): Collection
-    {
-        return SaleItem::query()
-            ->selectRaw('sale_items.product_id, sale_items.name, SUM(sale_items.quantity) as qty_sold')
-            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereNull('sales.deleted_at')
-            ->whereBetween('sales.sale_date', [$from, $to])
+        $expenses = Expense::query()
             ->when($branchId, function ($query) use ($branchId) {
-                $query->where('sales.branch_id', $branchId);
+                $query->where('branch_id', $branchId);
             })
-            ->when($sellerId, function ($query) use ($sellerId) {
-                $query->where('sales.user_id', $sellerId);
-            })
-            ->whereNotNull('sale_items.product_id')
-            ->groupBy('sale_items.product_id', 'sale_items.name')
-            ->orderByDesc('qty_sold')
-            ->limit(5)
-            ->get();
-    }
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['expense_date', 'amount']);
+        foreach ($expenses as $expense) {
+            $key = Carbon::parse($expense->expense_date)->toDateString();
+            if (isset($days[$key])) {
+                $days[$key]['costs'] += (float) $expense->amount;
+            }
+        }
 
-    private function categorySales(?int $branchId, Carbon $from, Carbon $to, ?int $sellerId = null): Collection
-    {
-        $rows = SaleItem::query()
-            ->selectRaw("COALESCE(product_categories.name, 'Uncategorized') as category_name, SUM(sale_items.line_total) as amount")
-            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->leftJoin('products', 'products.id', '=', 'sale_items.product_id')
-            ->leftJoin('product_categories', 'product_categories.id', '=', 'products.category_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereNull('sales.deleted_at')
-            ->whereBetween('sales.sale_date', [$from, $to])
+        $purchases = PurchaseOrder::query()
             ->when($branchId, function ($query) use ($branchId) {
-                $query->where('sales.branch_id', $branchId);
+                $query->where('branch_id', $branchId);
             })
-            ->when($sellerId, function ($query) use ($sellerId) {
-                $query->where('sales.user_id', $sellerId);
-            })
-            ->groupByRaw("COALESCE(product_categories.name, 'Uncategorized')")
-            ->orderByDesc('amount')
-            ->get();
+            ->where('status', '!=', PurchaseOrder::STATUS_CANCELLED)
+            ->whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['order_date', 'total']);
+        foreach ($purchases as $purchase) {
+            $key = Carbon::parse($purchase->order_date)->toDateString();
+            if (isset($days[$key])) {
+                $days[$key]['costs'] += (float) $purchase->total;
+            }
+        }
 
-        $total = (float) $rows->sum('amount');
-
-        return $rows->map(function ($row) use ($total) {
-            $amount = (float) $row->amount;
-
-            return [
-                'label' => $row->category_name,
-                'amount' => $amount,
-                'percent' => $total > 0 ? round(($amount / $total) * 100, 1) : 0,
-            ];
-        });
+        return array_values($days);
     }
 
-    private function pendingSales(?int $branchId, ?int $sellerId = null): Collection
+    /**
+     * @return array{delivered: float, undelivered: float, total: float}
+     */
+    private function salesSplit(?int $branchId, ?int $sellerId): array
+    {
+        $orders = $this->salesQuery($branchId, $sellerId)
+            ->where('document_type', Sale::TYPE_LAUNDRY_ORDER)
+            ->get(['laundry_status', 'total']);
+
+        $delivered = 0.0;
+        $undelivered = 0.0;
+        foreach ($orders as $order) {
+            if ($order->laundry_status === 'collected') {
+                $delivered += (float) $order->total;
+            } else {
+                $undelivered += (float) $order->total;
+            }
+        }
+
+        return [
+            'delivered' => $delivered,
+            'undelivered' => $undelivered,
+            'total' => $delivered + $undelivered,
+        ];
+    }
+
+    /**
+     * @return array{cash: float, bank: float, total: float}
+     */
+    private function cashFlow(?int $branchId, Carbon $now): array
+    {
+        $start = $now->copy()->startOfMonth();
+        $end = $now->copy()->endOfMonth();
+        $cashMethods = ['cash'];
+        $bankMethods = ['bank', 'bank_transfer', 'cheque'];
+
+        $net = function (array $methods) use ($branchId, $start, $end): float {
+            $incoming = (float) Payment::query()
+                ->when($branchId, function ($query) use ($branchId) {
+                    $query->where('branch_id', $branchId);
+                })
+                ->where('payable_type', Sale::class)
+                ->whereIn('method', $methods)
+                ->whereBetween('paid_at', [$start, $end])
+                ->sum('amount');
+
+            $outgoing = (float) Payment::query()
+                ->when($branchId, function ($query) use ($branchId) {
+                    $query->where('branch_id', $branchId);
+                })
+                ->where('payable_type', PurchaseOrder::class)
+                ->whereIn('method', $methods)
+                ->whereBetween('paid_at', [$start, $end])
+                ->sum('amount');
+
+            $expenses = (float) Expense::query()
+                ->when($branchId, function ($query) use ($branchId) {
+                    $query->where('branch_id', $branchId);
+                })
+                ->whereIn('payment_method', $methods)
+                ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+                ->sum('paid_amount');
+
+            return round($incoming - $outgoing - $expenses, 2);
+        };
+
+        $cash = $net($cashMethods);
+        $bank = $net($bankMethods);
+
+        return [
+            'cash' => $cash,
+            'bank' => $bank,
+            'total' => round($cash + $bank, 2),
+        ];
+    }
+
+    private function salesQuery(?int $branchId, ?int $sellerId): Builder
     {
         return Sale::query()
-            ->with('customer')
             ->where('status', Sale::STATUS_COMPLETED)
-            ->whereIn('payment_status', [Sale::PAYMENT_UNPAID, Sale::PAYMENT_PARTIAL])
             ->when($branchId, function ($query) use ($branchId) {
                 $query->where('branch_id', $branchId);
             })
             ->when($sellerId, function ($query) use ($sellerId) {
                 $query->where('user_id', $sellerId);
+            });
+    }
+
+    private function itemQuery(?int $branchId, ?int $sellerId): Builder
+    {
+        return SaleItem::query()
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.status', Sale::STATUS_COMPLETED)
+            ->whereNull('sales.deleted_at')
+            ->when($branchId, function ($query) use ($branchId) {
+                $query->where('sales.branch_id', $branchId);
             })
-            ->orderByDesc('sale_date')
-            ->limit(8)
-            ->get();
+            ->when($sellerId, function ($query) use ($sellerId) {
+                $query->where('sales.user_id', $sellerId);
+            });
+    }
+
+    private function receivedSql(): string
+    {
+        return "CASE
+            WHEN sales.document_type = '" . Sale::TYPE_LAUNDRY_SENT . "' THEN 0
+            WHEN sales.document_type = '" . Sale::TYPE_LAUNDRY_ORDER . "' THEN 0
+            ELSE sale_items.quantity END";
+    }
+
+    private function sentSql(): string
+    {
+        return "CASE
+            WHEN sales.document_type = '" . Sale::TYPE_LAUNDRY_ORDER . "' THEN 0
+            WHEN sales.document_type = '" . Sale::TYPE_LAUNDRY_SENT . "' THEN sale_items.quantity
+            WHEN sales.document_type = '" . Sale::TYPE_LAUNDRY_RECEIVED . "' THEN 0
+            WHEN sales.payment_status = '" . Sale::PAYMENT_PAID . "' THEN sale_items.quantity
+            WHEN sales.payment_status = '" . Sale::PAYMENT_PARTIAL . "' AND sales.total > 0
+                THEN sale_items.quantity * (CASE WHEN (sales.paid_amount / sales.total) > 1 THEN 1 ELSE (sales.paid_amount / sales.total) END)
+            ELSE 0
+        END";
     }
 
     /**
-     * @return array{labels: array<int, string>, purchases: array<int, float>, sales: array<int, float>, expenses: array<int, float>}
+     * @return array<int, array{label: string, received: float, sent: float}>
      */
-    private function monthlyBars(?int $branchId, Carbon $now, ?int $sellerId = null): array
+    private function emptyWeek(Carbon $now): array
     {
-        $labels = [];
-        $purchases = [];
-        $sales = [];
-        $expenses = [];
-
+        $days = [];
         for ($i = 5; $i >= 0; $i--) {
-            $start = $now->copy()->subMonths($i)->startOfMonth();
-            $end = $start->copy()->endOfMonth();
-            $labels[] = $start->format('M');
-
-            $purchases[] = round((float) PurchaseOrder::query()
-                ->when($branchId, function ($query) use ($branchId) {
-                    $query->where('branch_id', $branchId);
-                })
-                ->whereNotIn('status', ['cancelled', 'draft'])
-                ->whereBetween('order_date', [$start->toDateString(), $end->toDateString()])
-                ->sum('total'), 2);
-
-            $sales[] = round((float) Sale::query()
-                ->where('status', Sale::STATUS_COMPLETED)
-                ->when($branchId, function ($query) use ($branchId) {
-                    $query->where('branch_id', $branchId);
-                })
-                ->when($sellerId, function ($query) use ($sellerId) {
-                    $query->where('user_id', $sellerId);
-                })
-                ->whereBetween('sale_date', [$start, $end])
-                ->sum('total'), 2);
-
-            $expenses[] = round((float) Expense::query()
-                ->when($branchId, function ($query) use ($branchId) {
-                    $query->where('branch_id', $branchId);
-                })
-                ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
-                ->sum('amount'), 2);
+            $day = $now->copy()->subDays($i);
+            $days[] = [
+                'key' => $day->toDateString(),
+                'label' => $day->format('j M'),
+                'received' => 0.0,
+                'sent' => 0.0,
+            ];
         }
 
-        return [
-            'labels' => $labels,
-            'purchases' => $purchases,
-            'sales' => $sales,
-            'expenses' => $expenses,
-        ];
+        return $days;
+    }
+
+    /**
+     * @return array<int, array{label: string, received: float, sent: float}>
+     */
+    private function weekly(?int $branchId, ?int $sellerId, Carbon $now): array
+    {
+        $days = $this->emptyWeek($now);
+        $start = $now->copy()->subDays(5)->startOfDay();
+        $rows = $this->itemQuery($branchId, $sellerId)
+            ->whereBetween('sales.sale_date', [$start, $now->copy()->endOfDay()])
+            ->selectRaw('sales.sale_date as sold_at, ' . $this->receivedSql() . ' as received, ' . $this->sentSql() . ' as sent')
+            ->get();
+
+        $bucket = [];
+        foreach ($rows as $row) {
+            $key = Carbon::parse($row->sold_at)->toDateString();
+            if (! isset($bucket[$key])) {
+                $bucket[$key] = ['received' => 0.0, 'sent' => 0.0];
+            }
+            $bucket[$key]['received'] += (float) $row->received;
+            $bucket[$key]['sent'] += (float) $row->sent;
+        }
+
+        foreach ($days as $index => $day) {
+            if (! isset($bucket[$day['key']])) {
+                continue;
+            }
+            $days[$index]['received'] = $bucket[$day['key']]['received'];
+            $days[$index]['sent'] = $bucket[$day['key']]['sent'];
+        }
+
+        return $days;
+    }
+
+    /**
+     * @return array<int, array{label: string, received: float, percent: float, color: string}>
+     */
+    private function topItems(?int $branchId, ?int $sellerId): array
+    {
+        $colors = ['#3b82f6', '#22c55e', '#f59e0b', '#8b5cf6', '#ec4899'];
+        $rows = $this->itemQuery($branchId, $sellerId)
+            ->selectRaw('sale_items.name as item_name, SUM(' . $this->receivedSql() . ') as received')
+            ->groupBy('sale_items.name')
+            ->orderByDesc('received')
+            ->limit(5)
+            ->get();
+        $total = (float) $rows->sum('received');
+
+        return $rows->values()->map(function ($row, $index) use ($colors, $total) {
+            $received = (float) $row->received;
+
+            return [
+                'label' => (string) $row->item_name,
+                'received' => $received,
+                'percent' => $total > 0 ? round(($received / $total) * 100, 1) : 0,
+                'color' => $colors[$index] ?? '#94a3b8',
+            ];
+        })->all();
+    }
+
+    /**
+     * @return array<int, array{label: string, received: float, sent: float}>
+     */
+    private function topCustomers(?int $branchId, ?int $sellerId): array
+    {
+        return $this->itemQuery($branchId, $sellerId)
+            ->leftJoin('customers', 'customers.id', '=', 'sales.customer_id')
+            ->selectRaw("COALESCE(customers.name, 'Walk-in') as customer_name, SUM(" . $this->receivedSql() . ") as received, SUM(" . $this->sentSql() . ") as sent")
+            ->groupBy('sales.customer_id', 'customers.name')
+            ->orderByDesc('received')
+            ->limit(5)
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'label' => (string) $row->customer_name,
+                    'received' => (float) $row->received,
+                    'sent' => (float) $row->sent,
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{name: string, received: float, sent: float, due: float}>
+     */
+    private function dueStock(?int $branchId, ?int $sellerId): array
+    {
+        $received = $this->receivedSql();
+        $sent = $this->sentSql();
+
+        return $this->itemQuery($branchId, $sellerId)
+            ->selectRaw('sale_items.name as item_name, SUM(' . $received . ') as received, SUM(' . $sent . ') as sent')
+            ->groupBy('sale_items.name')
+            ->havingRaw('SUM(' . $received . ') - SUM(' . $sent . ') > 0.049')
+            ->orderByRaw('SUM(' . $received . ') - SUM(' . $sent . ') DESC')
+            ->limit(8)
+            ->get()
+            ->map(function ($row) {
+                $received = (float) $row->received;
+                $sentQty = (float) $row->sent;
+
+                return [
+                    'name' => (string) $row->item_name,
+                    'received' => $received,
+                    'sent' => $sentQty,
+                    'due' => max(0, $received - $sentQty),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{number: string, customer: string, item: string, received: float, sent: float}>
+     */
+    private function recent(?int $branchId, ?int $sellerId): array
+    {
+        return $this->itemQuery($branchId, $sellerId)
+            ->leftJoin('customers', 'customers.id', '=', 'sales.customer_id')
+            ->selectRaw("sales.number, sales.invoice_number, sales.receipt_number, COALESCE(customers.name, 'Walk-in') as customer_name, sale_items.name as item_name, " . $this->receivedSql() . ' as received, ' . $this->sentSql() . ' as sent')
+            ->orderByDesc('sales.sale_date')
+            ->orderByDesc('sale_items.id')
+            ->limit(8)
+            ->get()
+            ->map(function ($row) {
+                $number = $row->invoice_number ?: $row->receipt_number ?: $row->number;
+
+                return [
+                    'number' => (string) $number,
+                    'customer' => (string) $row->customer_name,
+                    'item' => (string) $row->item_name,
+                    'received' => (float) $row->received,
+                    'sent' => (float) $row->sent,
+                ];
+            })
+            ->all();
+    }
+
+    private function customerCount(bool $hotelsOnly): int
+    {
+        return Customer::query()
+            ->where('is_active', true)
+            ->where('is_walk_in', false)
+            ->when($hotelsOnly, function ($query) {
+                $query->where(function ($inner) {
+                    $inner->where('name', 'like', '%hotel%')
+                        ->orWhereHas('category', function ($category) {
+                            $category->where('name', 'like', '%hotel%');
+                        });
+                });
+            })
+            ->count();
     }
 }

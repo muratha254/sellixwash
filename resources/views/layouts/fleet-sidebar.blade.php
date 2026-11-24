@@ -14,7 +14,8 @@
     $stockOpen = ['stock.manager', 'stock.alert', 'stock.issued', 'stock.conversion', 'stock.transfers'];
 
     $purchaseOpen = in_array($active, [
-        'purchases.create', 'purchases.index', 'purchases.returns', 'purchases.debit-notes', 'units.index',
+        'purchases.create', 'purchases.index', 'purchases.returns', 'purchases.debit-notes',
+        'suppliers.create', 'suppliers.index',
     ], true);
 
     $salesOpen = in_array($active, [
@@ -44,116 +45,195 @@
         || strpos((string) $active, 'users') === 0
         || strpos((string) $active, 'roles') === 0;
     $settingsOpen = strpos((string) $active, 'settings') === 0 || $active === 'billing.index';
+    $onlineOrderCount = 0;
+    if ($can('pos.view')) {
+        $onlineOrderCount = \App\Models\LaundryPickup::query()
+            ->whereNull('user_id')
+            ->whereNull('sale_id')
+            ->where('status', '!=', \App\Models\LaundryPickup::STATUS_CANCELLED)
+            ->count();
+    }
 
     $menu = [
         [
             'key' => 'dashboard',
+            'heading' => 'Main',
             'label' => 'Dashboard',
-            'icon' => 'fa-dashboard',
+            'icon' => 'fa-th-large',
             'url' => route('dashboard'),
             'show' => $can('dashboard.view'),
         ],
         [
-            'key' => 'products',
-            'label' => 'Items/Products',
-            'icon' => 'fa-cubes',
-            'url' => '#',
-            'show' => $can('products.view') || $can('inventory.view'),
-            'open' => $productOpen,
-            'children' => [
-                ['key' => 'products.create', 'label' => 'New Item', 'icon' => 'fa-plus', 'url' => route('products.create'), 'show' => $can('products.create')],
-                ['key' => 'products.index', 'label' => 'Items List', 'icon' => 'fa-list', 'url' => route('products.index'), 'show' => $can('products.view')],
-                ['key' => 'stock.manager', 'label' => 'Stock Manager', 'icon' => 'fa-th-list', 'url' => route('stock.manager'), 'show' => $can('inventory.view')],
-                ['key' => 'stock.takes', 'label' => 'Stock Take', 'icon' => 'fa-check-square-o', 'url' => route('stock.takes.index'), 'show' => $can('stocktake.view')],
-                ['key' => 'stock.transfers', 'label' => 'Stock Transfers', 'icon' => 'fa-exchange', 'url' => route('stock.transfers.index'), 'show' => $can('inventory.transfer') || $can('inventory.view')],
-                ['key' => 'categories.index', 'label' => 'Categories List', 'icon' => 'fa-list-ul', 'url' => route('categories.index'), 'show' => $can('categories.view')],
-                ['key' => 'brands.index', 'label' => 'Brands List', 'icon' => 'fa-list-ul', 'url' => route('brands.index'), 'show' => $can('brands.view')],
-                ['key' => 'units.index', 'label' => 'Units (Stock & Purchase)', 'icon' => 'fa-balance-scale', 'url' => route('units.index'), 'show' => $can('units.view')],
-                ['key' => 'products.labels', 'label' => 'Print Labels', 'icon' => 'fa-barcode', 'url' => route('products.labels'), 'show' => $can('products.view')],
-                ['key' => 'stock.issued', 'label' => 'Issued/Damaged', 'icon' => 'fa-map-marker', 'url' => route('stock.issued'), 'show' => $can('inventory.adjust')],
-                ['key' => 'products.prices', 'label' => 'Price Change Log', 'icon' => 'fa-info-circle', 'url' => route('products.prices'), 'show' => $can('products.view')],
-                ['key' => 'stock.conversion', 'label' => 'Stock Conversion', 'icon' => 'fa-exchange', 'url' => route('stock.conversion'), 'show' => $can('inventory.adjust')],
-                ['key' => 'stock.alert', 'label' => 'Stock Alert', 'icon' => 'fa-battery-half', 'url' => route('stock.alert'), 'show' => $can('inventory.view')],
-            ],
+            'key' => 'products.index',
+            'heading' => 'Main',
+            'label' => 'Item Master',
+            'icon' => 'fa-cube',
+            'url' => route('products.index'),
+            'show' => $can('products.view'),
+        ],
+        [
+            'key' => 'laundry-services.index',
+            'heading' => 'Masters',
+            'label' => 'Service Management',
+            'icon' => 'fa-tags',
+            'url' => route('laundry-services.index'),
+            'show' => $can('products.view'),
+        ],
+        [
+            'key' => 'customers.index',
+            'heading' => 'Masters',
+            'label' => 'Customer Management',
+            'icon' => 'fa-users',
+            'url' => route('customers.index'),
+            'show' => $can('customers.view'),
+        ],
+        [
+            'key' => 'customers.portal',
+            'heading' => 'Masters',
+            'label' => 'Customer App',
+            'icon' => 'fa-qrcode',
+            'url' => route('customers.portal'),
+            'show' => $can('customers.view'),
+        ],
+        [
+            'key' => 'delivery-boys.index',
+            'heading' => 'Masters',
+            'label' => 'Delivery Boy',
+            'icon' => 'fa-motorcycle',
+            'url' => route('delivery-boys.index'),
+            'show' => $can('hr.view'),
+        ],
+        [
+            'key' => 'laundry-pos.index',
+            'heading' => 'Transactions',
+            'label' => 'POS',
+            'icon' => 'fa-shopping-cart',
+            'url' => route('laundry-pos.index'),
+            'show' => $can('pos.view'),
+        ],
+        [
+            'key' => 'laundry-online.index',
+            'heading' => 'Transactions',
+            'label' => 'Online order',
+            'icon' => 'fa-globe',
+            'url' => route('laundry-online.index'),
+            'show' => $can('pos.view'),
+            'count' => $onlineOrderCount,
+        ],
+        [
+            'key' => 'laundry-orders.index',
+            'heading' => 'Transactions',
+            'label' => 'Laundry Orders',
+            'icon' => 'fa-list-alt',
+            'url' => route('laundry-orders.index'),
+            'show' => $can('pos.view'),
+        ],
+        [
+            'key' => 'laundry-orders.board',
+            'heading' => 'Transactions',
+            'label' => 'Order Status',
+            'icon' => 'fa-columns',
+            'url' => route('laundry-orders.board'),
+            'show' => $can('pos.view'),
+        ],
+        [
+            'key' => 'laundry-pickups.index',
+            'heading' => 'Transactions',
+            'label' => 'Pickup & Delivery',
+            'icon' => 'fa-truck',
+            'url' => route('laundry-pickups.index'),
+            'show' => $can('pos.view'),
+        ],
+        [
+            'key' => 'transactions.report',
+            'heading' => 'Transactions',
+            'label' => 'Transaction Report',
+            'icon' => 'fa-file-text-o',
+            'url' => route('transactions.report'),
+            'show' => $can('sales.view'),
+        ],
+        [
+            'key' => 'reports.services',
+            'heading' => 'Transactions',
+            'label' => 'Service Report',
+            'icon' => 'fa-bar-chart',
+            'url' => route('reports.services'),
+            'show' => $can('reports.view'),
+        ],
+        [
+            'key' => 'daily-report',
+            'heading' => 'Transactions',
+            'label' => 'Daily Report',
+            'icon' => 'fa-calendar',
+            'url' => route('reports.daily'),
+            'show' => $can('reports.view'),
         ],
         [
             'key' => 'purchases',
+            'heading' => 'Transactions',
             'label' => 'Purchase',
-            'icon' => 'fa-list-alt',
+            'icon' => 'fa-shopping-basket',
             'url' => '#',
-            'show' => $can('purchases.view'),
+            'show' => $can('purchases.view') || $can('suppliers.view'),
             'open' => $purchaseOpen,
             'children' => [
-                ['key' => 'purchases.create', 'label' => 'New Purchase', 'icon' => 'fa-plus', 'url' => route('purchases.create'), 'show' => $can('purchases.create')],
-                ['key' => 'units.index', 'label' => 'Purchase Units', 'icon' => 'fa-balance-scale', 'url' => route('units.index'), 'show' => $can('units.view')],
                 ['key' => 'purchases.index', 'label' => 'Purchase List', 'icon' => 'fa-list', 'url' => route('purchases.index'), 'show' => $can('purchases.view')],
-                ['key' => 'purchases.returns', 'label' => 'Purchase Return', 'icon' => 'fa-refresh', 'url' => route('purchase-returns.index'), 'show' => $can('purchases.return')],
-                ['key' => 'purchases.debit-notes', 'label' => 'Debit Notes', 'icon' => 'fa-list', 'url' => route('debit-notes.index'), 'show' => $can('purchases.view')],
+                ['key' => 'suppliers.index', 'label' => 'Suppliers', 'icon' => 'fa-truck', 'url' => route('suppliers.index'), 'show' => $can('suppliers.view')],
             ],
         ],
         [
-            'key' => 'sales',
-            'label' => 'Sales',
-            'icon' => 'fa-shopping-cart',
-            'url' => '#',
-            'show' => $can('sales.view') || $can('pos.view') || $can('invoices.view'),
-            'open' => $salesOpen,
-            'children' => [
-                ['key' => 'sales.pos', 'label' => 'POS', 'icon' => 'fa-shopping-cart', 'url' => route('pos.index'), 'show' => $can('pos.view')],
-                ['key' => 'sales.index', 'label' => 'Sales List', 'icon' => 'fa-list', 'url' => route('sales.index'), 'show' => $can('sales.view')],
-                ['key' => 'sales.returns', 'label' => 'Sales Return', 'icon' => 'fa-refresh', 'url' => route('sales.returns'), 'show' => $can('sales.return')],
-                ['key' => 'sales.voids', 'label' => 'Cancelled Sales (Voids)', 'icon' => 'fa-times-circle', 'url' => route('sales.voids'), 'show' => $can('sales.void') || $can('pos.void')],
-                ['key' => 'sales.credit-notes', 'label' => 'Credit Notes', 'icon' => 'fa-list', 'url' => route('sales.credit-notes'), 'show' => $can('sales.view') || $can('sales.credit_note') || $can('sales.return')],
-                ['key' => 'quotations.index', 'label' => 'Quotations', 'icon' => 'fa-file-text-o', 'url' => route('quotations.index'), 'show' => $can('quotations.view')],
-                ['key' => 'invoices.index', 'label' => 'Invoices', 'icon' => 'fa-file-text', 'url' => route('invoices.index'), 'show' => $can('invoices.view')],
-                ['key' => 'sales.orders', 'label' => 'Order Screen', 'icon' => 'fa-desktop', 'url' => route('sales.orders'), 'show' => $can('sales.create') || $can('pos.operate') || $can('pos.view')],
-            ],
-        ],
-        [
-            'key' => 'shifts',
-            'label' => 'Shift Reports',
-            'icon' => 'fa-clock-o',
-            'url' => route('shifts.index'),
-            'show' => $can('pos.shifts.view'),
-            'open' => in_array($active, ['shifts.index', 'shifts.show', 'shifts.open', 'shifts.close'], true),
-        ],
-        [
-            'key' => 'suppliers',
-            'label' => 'Suppliers',
-            'icon' => 'fa-truck',
-            'url' => '#',
-            'show' => $can('suppliers.view') || $can('suppliers.create'),
-            'open' => $supplierOpen,
-            'children' => [
-                ['key' => 'suppliers.create', 'label' => 'New Supplier', 'icon' => 'fa-user-plus', 'url' => route('suppliers.create'), 'show' => $can('suppliers.create')],
-                ['key' => 'suppliers.index', 'label' => 'Suppliers List', 'icon' => 'fa-list', 'url' => route('suppliers.index'), 'show' => $can('suppliers.view')],
-            ],
-        ],
-        [
-            'key' => 'customers',
-            'label' => 'Customers',
-            'icon' => 'fa-users',
-            'url' => '#',
-            'show' => $can('customers.view') || $can('customers.create'),
-            'open' => $customerOpen,
-            'children' => [
-                ['key' => 'customers.categories', 'label' => 'Category', 'icon' => 'fa-tags', 'url' => route('customers.categories'), 'show' => $can('customers.view')],
-                ['key' => 'customers.create', 'label' => 'New Customer', 'icon' => 'fa-user-plus', 'url' => route('customers.create'), 'show' => $can('customers.create')],
-                ['key' => 'customers.index', 'label' => 'Customers List', 'icon' => 'fa-list', 'url' => route('customers.index'), 'show' => $can('customers.view')],
-                ['key' => 'customers.loyalty', 'label' => 'Loyalty Points', 'icon' => 'fa-star', 'url' => route('customers.loyalty.index'), 'show' => $can('customers.view')],
-                ['key' => 'customers.archived', 'label' => 'Archived Customers', 'icon' => 'fa-archive', 'url' => route('customers.archived'), 'show' => $can('customers.view')],
-            ],
-        ],
-        [
-            'key' => 'expenses',
+            'key' => 'expenses.index',
+            'heading' => 'Transactions',
             'label' => 'Expenses',
+            'icon' => 'fa-credit-card',
+            'url' => route('expenses.index'),
+            'show' => $can('expenses.view'),
+        ],
+        [
+            'key' => 'sales.orders',
+            'heading' => 'Transactions',
+            'label' => 'Delivery & Dispatch',
+            'icon' => 'fa-truck',
+            'url' => route('sales.orders'),
+            'show' => $can('sales.create') || $can('pos.operate') || $can('pos.view'),
+        ],
+        [
+            'key' => 'payments',
+            'heading' => 'Finance',
+            'label' => 'Payment',
             'icon' => 'fa-money',
+            'url' => $can('reports.sales') ? route('reports.sales.payments') : route('sales.index'),
+            'show' => $can('payments.view') || $can('payments.create'),
+        ],
+        [
+            'key' => 'earnings',
+            'heading' => 'Finance',
+            'label' => 'Earnings Report',
+            'icon' => 'fa-line-chart',
+            'url' => $can('accounting.view') ? route('accounting.profit-loss') : route('reports.sales.sales'),
+            'show' => $can('accounting.view') || $can('reports.sales'),
+        ],
+        [
+            'key' => 'products.labels',
+            'heading' => 'Tools',
+            'label' => 'ID Card',
+            'icon' => 'fa-id-card',
+            'url' => route('products.labels'),
+            'show' => $can('products.view'),
+        ],
+        [
+            'key' => 'users',
+            'heading' => 'Tools',
+            'label' => 'User Management',
+            'icon' => 'fa-user',
             'url' => '#',
-            'show' => $can('expenses.view') || $can('expenses.create'),
-            'open' => $expenseOpen,
+            'show' => $can('users.view') || $can('roles.view'),
+            'open' => $usersOpen,
             'children' => [
-                ['key' => 'expenses.create', 'label' => 'New Expense', 'icon' => 'fa-plus', 'url' => route('expenses.create'), 'show' => $can('expenses.create')],
-                ['key' => 'expenses.index', 'label' => 'Expenses List', 'icon' => 'fa-list', 'url' => route('expenses.index'), 'show' => $can('expenses.view')],
+                ['key' => 'roles.index', 'label' => 'Roles List', 'icon' => 'fa-list', 'url' => route('roles.index'), 'show' => $can('roles.view') || $can('roles.manage'), 'badge' => 'new'],
+                ['key' => 'users.create', 'label' => 'New User', 'icon' => 'fa-plus-square', 'url' => route('users.create'), 'show' => $can('users.create')],
+                ['key' => 'users.index', 'label' => 'Users List', 'icon' => 'fa-list', 'url' => route('users.index'), 'show' => $can('users.view')],
+                ['key' => 'users.logs', 'label' => 'User Logs', 'icon' => 'fa-list', 'url' => route('users.logs'), 'show' => $can('users.view')],
             ],
         ],
         [
@@ -176,34 +256,6 @@
                 ['key' => 'accounting.combined-gl', 'label' => 'Combined GL', 'icon' => 'fa-balance-scale', 'url' => route('accounting.combined-gl'), 'show' => $can('accounting.view')],
                 ['key' => 'accounting.customers', 'label' => 'Customers Balances', 'icon' => 'fa-balance-scale', 'url' => route('accounting.customers'), 'show' => $can('accounting.view')],
                 ['key' => 'accounting.suppliers', 'label' => 'Suppliers Balances', 'icon' => 'fa-balance-scale', 'url' => route('accounting.suppliers'), 'show' => $can('accounting.view')],
-            ],
-        ],
-        [
-            'key' => 'documents',
-            'label' => 'Documents/Files',
-            'icon' => 'fa-folder',
-            'url' => '#',
-            'show' => $can('documents.view') || $can('documents.manage'),
-            'open' => $documentsOpen,
-            'children' => [
-                ['key' => 'documents.categories', 'label' => 'Files Category', 'icon' => 'fa-list', 'url' => route('documents.categories'), 'show' => $can('documents.view') || $can('documents.manage')],
-                ['key' => 'documents.create', 'label' => 'New File', 'icon' => 'fa-plus-square', 'url' => route('documents.create'), 'show' => $can('documents.manage')],
-                ['key' => 'documents.index', 'label' => 'Files List', 'icon' => 'fa-list', 'url' => route('documents.index'), 'show' => $can('documents.view') || $can('documents.manage')],
-            ],
-        ],
-        [
-            'key' => 'manufacturing',
-            'label' => 'Manufacturing',
-            'icon' => 'fa-industry',
-            'url' => '#',
-            'show' => ($can('products.view') || $can('inventory.view')) && subscription_allows('manufacturing'),
-            'open' => $manufacturingOpen,
-            'children' => [
-                ['key' => 'manufacturing.bom.create', 'label' => 'Create BOM', 'icon' => 'fa-hand-o-right', 'url' => route('manufacturing.bom.create'), 'show' => $can('products.view') && subscription_allows('manufacturing')],
-                ['key' => 'manufacturing.bom', 'label' => 'BOM list', 'icon' => 'fa-hand-o-right', 'url' => route('manufacturing.bom.index'), 'show' => $can('products.view') && subscription_allows('manufacturing')],
-                ['key' => 'manufacturing.production', 'label' => 'Production list', 'icon' => 'fa-hand-o-right', 'url' => route('manufacturing.production.index'), 'show' => $can('inventory.adjust') && subscription_allows('manufacturing')],
-                ['key' => 'manufacturing.packaging.setups', 'label' => 'Packaging Setups', 'icon' => 'fa-hand-o-right', 'url' => route('manufacturing.packaging.setups'), 'show' => $can('products.view') && subscription_allows('manufacturing')],
-                ['key' => 'manufacturing.packaging', 'label' => 'Packaging Module', 'icon' => 'fa-hand-o-right', 'url' => route('manufacturing.packaging.index'), 'show' => $can('products.view') && subscription_allows('manufacturing')],
             ],
         ],
         [
@@ -431,20 +483,6 @@
             ],
         ],
         [
-            'key' => 'users',
-            'label' => 'Users Management',
-            'icon' => 'fa-user',
-            'url' => '#',
-            'show' => $can('users.view') || $can('roles.view'),
-            'open' => $usersOpen,
-            'children' => [
-                ['key' => 'roles.index', 'label' => 'Roles List', 'icon' => 'fa-list', 'url' => route('roles.index'), 'show' => $can('roles.view') || $can('roles.manage'), 'badge' => 'new'],
-                ['key' => 'users.create', 'label' => 'New User', 'icon' => 'fa-plus-square', 'url' => route('users.create'), 'show' => $can('users.create')],
-                ['key' => 'users.index', 'label' => 'Users List', 'icon' => 'fa-list', 'url' => route('users.index'), 'show' => $can('users.view')],
-                ['key' => 'users.logs', 'label' => 'User Logs', 'icon' => 'fa-list', 'url' => route('users.logs'), 'show' => $can('users.view')],
-            ],
-        ],
-        [
             'key' => 'settings',
             'label' => 'Settings',
             'icon' => 'fa-cog',
@@ -510,9 +548,9 @@
     $menu = $visibleMenu($menu);
 @endphp
 
-<aside class="fleet-sidebar" id="fleet-sidebar">
-    <div class="fleet-brand">
-        <span class="fleet-brand-text">{{ $systemShortName ?? $systemName ?? fleet_system_short_name() }}</span>
+<aside class="fleet-sidebar laundry-sidebar" id="fleet-sidebar">
+    <div class="fleet-brand laundry-brand">
+        <span class="fleet-brand-text">{{ $systemName ?? fleet_system_name() }}</span>
     </div>
 
     <div class="sellix-user-panel">
@@ -523,8 +561,13 @@
     </div>
 
     <ul class="fleet-menu">
+        @php $lastHeading = null; @endphp
         @foreach ($menu as $item)
             @if(!empty($item['show']))
+                @if(!empty($item['heading']) && $item['heading'] !== $lastHeading)
+                    <li class="fleet-menu-heading">{{ $item['heading'] }}</li>
+                    @php $lastHeading = $item['heading']; @endphp
+                @endif
                 @php
                     $hasChildren = !empty($item['children']);
                     $isOpen = !empty($item['open']) || ($hasChildren && $active === $item['key']);
@@ -543,6 +586,9 @@
                     <a href="{{ $item['url'] }}" class="{{ $hasChildren ? 'fleet-submenu-toggle' : '' }}">
                         <i class="fa {{ $item['icon'] }}"></i>
                         <span class="menu-label">{{ $item['label'] }}</span>
+                        @if(isset($item['count']))
+                            <span class="menu-count">{{ $item['count'] }}</span>
+                        @endif
                         @if($hasChildren)
                             <i class="fa fa-angle-down menu-caret"></i>
                         @endif

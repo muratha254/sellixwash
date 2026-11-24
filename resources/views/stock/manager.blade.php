@@ -49,7 +49,6 @@
                 @if($canCreate)
                     <li><a href="{{ route('products.create') }}">New Item</a></li>
                 @endif
-                <li><a href="{{ route('products.index') }}">Items List</a></li>
                 @if(auth()->user()->hasPermission('inventory.view'))
                     <li><a href="{{ route('stock.alert') }}">Stock Alert</a></li>
                 @endif

@@ -64,7 +64,9 @@
 
             <div class="sx-issued-head" style="margin-top:12px;">
                 <div class="sx-issued-col-item">Item</div>
+                @if(can_view_item_buying_price())
                 <div class="sx-issued-col-price">Unit Cost</div>
+                @endif
                 <div class="sx-issued-col-qty">Qty</div>
                 <div class="sx-issued-col-action">
                     <button type="button" class="btn btn-success" id="sx-transfer-add" title="Add line"><i class="fa fa-plus"></i></button>
@@ -82,9 +84,11 @@
                                 @endforeach
                             </select>
                         </div>
+                        @if(can_view_item_buying_price())
                         <div class="sx-issued-col-price">
                             <input type="number" step="0.0001" min="0" name="items[{{ $index }}][unit_cost]" class="form-control sx-transfer-cost" value="{{ $line['unit_cost'] ?? '' }}">
                         </div>
+                        @endif
                         <div class="sx-issued-col-qty">
                             <input type="number" step="0.0001" min="0.0001" name="items[{{ $index }}][quantity]" class="form-control" value="{{ $line['quantity'] ?? '1' }}" required>
                         </div>
@@ -114,9 +118,11 @@
                 @endforeach
             </select>
         </div>
+        @if(can_view_item_buying_price())
         <div class="sx-issued-col-price">
             <input type="number" step="0.0001" min="0" name="items[__INDEX__][unit_cost]" class="form-control sx-transfer-cost" value="">
         </div>
+        @endif
         <div class="sx-issued-col-qty">
             <input type="number" step="0.0001" min="0.0001" name="items[__INDEX__][quantity]" class="form-control" value="1" required>
         </div>

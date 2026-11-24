@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=13">
     <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=72">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" media="print" onload="this.media='all'">
     @if (! empty($fleetSetting))
@@ -52,7 +52,7 @@
                 </div>
                 @endif
                 @if(session('success'))
-                <div class="alert alert-success alert-dismissible">
+                <div class="alert alert-success alert-dismissible sx-flash">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
                     {{ session('success') }}
                 </div>
@@ -96,6 +96,12 @@
                 return !!result.isConfirmed;
             });
         };
+
+        window.setTimeout(function () {
+            $('.fleet-content > .alert-success.sx-flash').fadeOut(400, function () {
+                $(this).remove();
+            });
+        }, 5000);
 
         $(document).on('submit', 'form.sx-swal-delete', function (e) {
             var form = this;

@@ -2,12 +2,12 @@
 
 function fleet_system_name(): string
 {
-    return (string) config('fleet.system_name', 'Sellix POS');
+    return (string) config('fleet.system_name', 'Laundry System');
 }
 
 function fleet_system_short_name(): string
 {
-    return (string) config('fleet.system_short_name', 'Sellix POS');
+    return (string) config('fleet.system_short_name', 'Laundry');
 }
 
 function fleet_document_profile(string $type): array
@@ -366,4 +366,11 @@ function tanggal_indonesia($tgl, $tampil_hari = true)
 function tambah_nol_didepan($value, $threshold = null)
 {
     return sprintf("%0". $threshold . "s", $value);
+}
+
+function can_view_item_buying_price(): bool
+{
+    $user = auth()->user();
+
+    return $user && $user->hasPermission('products.view_cost');
 }

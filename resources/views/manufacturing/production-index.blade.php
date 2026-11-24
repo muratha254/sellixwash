@@ -31,7 +31,7 @@
                     <tr>
                         <th class="sx-no-export sx-check-col"><input type="checkbox" id="prod-check-all"></th>
                         <th>Production Title</th>
-                        <th>Production Cost</th>
+                        @if(can_view_item_buying_price())<th>Production Cost</th>@endif
                         <th>Expected Production</th>
                         <th>Actual Production</th>
                         <th>Created By</th>
@@ -44,7 +44,7 @@
                         <tr>
                             <td class="sx-check-col"><input type="checkbox" class="prod-row-check"></td>
                             <td>{{ $row->title }}</td>
-                            <td>{{ number_format((float) $row->production_cost, 2) }}</td>
+                            @if(can_view_item_buying_price())<td>{{ number_format((float) $row->production_cost, 2) }}</td>@endif
                             <td>{{ number_format((float) $row->expected_production, 0) }}</td>
                             <td>{{ number_format((float) $row->actual_production, 0) }}</td>
                             <td>{{ optional($row->user)->name }}</td>

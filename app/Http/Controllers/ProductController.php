@@ -7,7 +7,10 @@ use App\Models\AuditLog;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductBranchStock;
+use App\Models\ProductCategory;
 use App\Models\ProductUnit;
+use App\Models\Tax;
+use App\Models\Unit;
 use App\Models\StockMovement;
 use App\Services\AuditLogger;
 use App\Services\InventoryService;
@@ -25,52 +28,89 @@ class ProductController extends Controller
         $this->authorizePermission('products.view');
 
         $branchId = $this->currentBranchId();
-
+        $search = trim((string) $request->input('q', ''));
         $products = Product::query()
-            ->with(['category', 'brand', 'unit', 'tax', 'purchaseUnit', 'sellingUnits'])
             ->availableAtBranch($branchId)
-            ->when($request->filled('category_id'), function ($query) use ($request) {
-                $query->where('category_id', $request->category_id);
+            ->where('is_active', true)
+            ->whereNull('parent_id')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where('name', 'like', '%' . $search . '%');
             })
-            ->when($request->filled('status'), function ($query) use ($request) {
-                if ($request->status === 'active') {
-                    $query->where('is_active', true);
-                } elseif ($request->status === 'inactive') {
-                    $query->where('is_active', false);
-                }
-            })
-            ->orderByDesc('id')
+            ->orderBy('name')
             ->get();
 
-        $stockByProduct = collect();
-        $soldByProduct = collect();
-        if ($branchId) {
-            $productIds = $products->pluck('id');
-            $stockByProduct = ProductBranchStock::query()
-                ->withoutGlobalScope('branch')
-                ->where('branch_id', $branchId)
-                ->whereIn('product_id', $productIds)
-                ->selectRaw('product_id, SUM(quantity) as quantity')
-                ->groupBy('product_id')
-                ->pluck('quantity', 'product_id');
-            $soldByProduct = $this->soldQtyByProduct($branchId, $productIds);
-        }
-
-        return view('products.index', array_merge(fleet_shared_view_data(), $this->catalogLookups(), [
+        return view('products.master', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'products.index',
             'products' => $products,
-            'stockByProduct' => $stockByProduct,
-            'soldByProduct' => $soldByProduct,
-            'selectedBranchId' => $branchId,
-            'filters' => $request->only(['category_id', 'status']),
+            'search' => $search,
+            'currencySymbol' => optional(auth()->user()->company)->currency_symbol ?: 'KSh',
             'canCreate' => auth()->user()->hasPermission('products.create'),
             'canUpdate' => auth()->user()->hasPermission('products.update'),
             'canDelete' => auth()->user()->hasPermission('products.delete'),
-            'canConvert' => auth()->user()->hasPermission('products.create'),
-            'canViewCost' => auth()->user()->hasPermission('products.view_cost'),
-            'currencyCode' => optional(auth()->user()->company)->currency_code ?? 'KES',
-            'conversion' => app(UnitConversionService::class),
         ]));
+    }
+
+    public function storeMaster(Request $request)
+    {
+        $this->authorizePermission('products.create');
+        $branchId = $this->currentBranchId();
+        abort_unless($branchId, 422, 'Select an active branch before creating items.');
+        $this->assertBranchAccess($branchId);
+
+        $data = $request->validate([
+            'item_name' => 'required|string|max:255',
+            'rate' => 'required|numeric|min:0',
+            'image' => 'nullable|image|max:2048',
+        ]);
+
+        $defaults = $this->laundryDefaults((int) auth()->user()->company_id);
+        $product = Product::query()->create([
+            'company_id' => auth()->user()->company_id,
+            'category_id' => $defaults['category']->id,
+            'unit_id' => $defaults['unit']->id,
+            'purchase_unit_id' => $defaults['unit']->id,
+            'tax_id' => $defaults['tax']->id,
+            'name' => $data['item_name'],
+            'purchase_price' => 0,
+            'selling_price' => $data['rate'],
+            'purchase_to_base' => 1,
+            'unit_pricing_mode' => 'automatic',
+            'manage_stock' => false,
+            'allow_negative_stock' => true,
+            'for_sale' => true,
+            'tax_inclusive' => true,
+            'is_active' => true,
+            'image_path' => $request->hasFile('image') ? $this->storeItemPicture($request->file('image')) : null,
+        ]);
+        $this->ensureBranchStock($product, (int) $branchId);
+
+        return redirect()->route('products.index')->with('success', 'Item saved.');
+    }
+
+    public function updateMaster(Request $request, Product $product)
+    {
+        $this->authorizePermission('products.update');
+        $this->authorizeProductBranch($product);
+
+        $data = $request->validate([
+            'item_name' => 'required|string|max:255',
+            'rate' => 'required|numeric|min:0',
+            'image' => 'nullable|image|max:2048',
+        ]);
+
+        $changes = [
+            'name' => $data['item_name'],
+            'selling_price' => $data['rate'],
+        ];
+        if ($request->hasFile('image')) {
+            if ($product->image_path) {
+                Storage::disk('public')->delete($product->image_path);
+            }
+            $changes['image_path'] = $this->storeItemPicture($request->file('image'));
+        }
+        $product->update($changes);
+
+        return redirect()->route('products.index')->with('success', 'Item updated.');
     }
 
     public function create()
@@ -161,7 +201,7 @@ class ProductController extends Controller
 
         $audit->record('create', 'products', $product, null, $product->only(['name', 'sku', 'purchase_price', 'selling_price']));
 
-        return redirect()->route('products.index')->with('success', 'Item saved.');
+        return redirect()->route('dashboard')->with('success', 'Item saved.');
     }
 
     public function show(Product $product)
@@ -495,7 +535,7 @@ class ProductController extends Controller
 
         $audit->record($priceChanged ? 'price_change' : 'update', 'products', $product, $before, $after);
 
-        return redirect()->route('products.index')->with('success', 'Item updated.');
+        return redirect()->route('dashboard')->with('success', 'Item updated.');
     }
 
     public function destroy(Product $product, AuditLogger $audit)
@@ -964,7 +1004,79 @@ class ProductController extends Controller
             ? $product->name . ' is now available at this branch.'
             : $product->name . ' is now stocked at this branch.';
 
-        return redirect()->route('products.index')->with('success', $message);
+        return redirect()->route('dashboard')->with('success', $message);
+    }
+
+    /**
+     * @return array{category: ProductCategory, unit: Unit, tax: Tax}
+     */
+    private function laundryDefaults(int $companyId): array
+    {
+        $category = ProductCategory::query()->where('is_active', true)->orderBy('id')->first();
+        if (! $category) {
+            $category = ProductCategory::query()->create([
+                'company_id' => $companyId,
+                'name' => 'Laundry',
+                'show_on_pos' => true,
+                'is_active' => true,
+            ]);
+        }
+
+        $unit = Unit::query()->where('is_active', true)->orderBy('id')->first();
+        if (! $unit) {
+            $unit = Unit::query()->create([
+                'company_id' => $companyId,
+                'name' => 'Piece',
+                'short_name' => 'pc',
+                'is_active' => true,
+            ]);
+        }
+
+        $tax = Tax::query()->where('is_default', true)->orderBy('id')->first()
+            ?: Tax::query()->where('is_active', true)->orderBy('id')->first();
+        if (! $tax) {
+            $tax = Tax::query()->create([
+                'company_id' => $companyId,
+                'name' => 'No Tax',
+                'rate' => 0,
+                'is_inclusive' => true,
+                'is_default' => true,
+                'is_active' => true,
+            ]);
+        }
+
+        return compact('category', 'unit', 'tax');
+    }
+
+    private function storeItemPicture($file): string
+    {
+        $binary = file_get_contents($file->getRealPath());
+        $source = function_exists('imagecreatefromstring') ? @imagecreatefromstring($binary) : false;
+        if (! $source) {
+            return $file->store('products', 'public');
+        }
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $max = 640;
+        $scale = min(1, $max / max($width, 1), $max / max($height, 1));
+        $newWidth = max(1, (int) round($width * $scale));
+        $newHeight = max(1, (int) round($height * $scale));
+        $canvas = imagecreatetruecolor($newWidth, $newHeight);
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefilledrectangle($canvas, 0, 0, $newWidth, $newHeight, $white);
+        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+        $directory = storage_path('app/public/products');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+        $filename = uniqid('item_', true) . '.jpg';
+        imagejpeg($canvas, $directory . DIRECTORY_SEPARATOR . $filename, 72);
+        imagedestroy($canvas);
+        imagedestroy($source);
+
+        return 'products/' . $filename;
     }
 
     private function ensureBranchStock(Product $product, int $branchId): void

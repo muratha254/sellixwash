@@ -5,15 +5,15 @@
 @section('content')
 @include('layouts.partials.page-header', [
     'title' => 'Print Labels',
-    'subtitle' => 'Add/Update sale',
-    'backUrl' => route('products.index'),
+    'subtitle' => 'Customer item tags',
+    'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
         ['label' => 'Print Labels'],
     ],
 ])
 
-<form id="sx-label-form" action="{{ route('products.labels.print') }}" method="post" target="_blank">
+<form id="sx-label-form" action="{{ route('products.labels.orders.print') }}" method="post" target="_blank">
     @csrf
     <input type="hidden" name="auto_print" id="sx-label-autoprint" value="0">
 
@@ -21,7 +21,7 @@
         <div class="sx-label-search-wrap">
             <div class="sx-label-search">
                 <span class="sx-label-search-icon"><i class="fa fa-th-large"></i></span>
-                <input type="text" id="sx-label-q" class="form-control" placeholder="Item name/Barcode/item code" autocomplete="off">
+                <input type="text" id="sx-label-q" class="form-control" placeholder="Customer name, phone, or order number" autocomplete="off">
                 <div id="sx-label-results" class="sx-label-results" hidden></div>
             </div>
         </div>
@@ -47,7 +47,7 @@
 
         <div class="sx-label-actions">
             <button type="button" class="btn sx-btn-preview" id="sx-label-preview">Preview</button>
-            <a href="{{ route('products.index') }}" class="btn sx-btn-label-close">Close</a>
+            <a href="{{ route('dashboard') }}" class="btn sx-btn-label-close">Close</a>
             <button type="button" class="btn sx-btn-print" id="sx-label-print">Print</button>
         </div>
 
@@ -59,8 +59,8 @@
 @push('scripts')
 <script>
 (function ($) {
-    var searchUrl = @json(route('products.search'));
-    var previewUrl = @json(route('products.labels.preview'));
+    var searchUrl = @json(route('products.labels.orders'));
+    var previewUrl = @json(route('products.labels.orders.preview'));
     var token = $('meta[name="csrf-token"]').attr('content');
     var timer = null;
     var rows = {};
@@ -110,11 +110,14 @@
 
     function addItem(item) {
         var id = String(item.id);
+        var qty = parseInt(item.qty, 10);
+        if (!qty || qty < 1) qty = 1;
+        if (qty > 500) qty = 500;
         if (rows[id]) {
-            rows[id].qty += 1;
+            rows[id].qty = Math.min(500, rows[id].qty + 1);
             $('#sx-label-rows tr[data-id="' + id + '"] .sx-qty-input').val(rows[id].qty);
         } else {
-            rows[id] = { id: item.id, name: item.name, qty: 1 };
+            rows[id] = { id: item.id, name: item.name, qty: qty };
             renderRow(rows[id]);
         }
         syncHidden();
@@ -131,13 +134,13 @@
     function showResults(items) {
         var box = $('#sx-label-results').empty();
         if (!items.length) {
-            box.append('<div class="sx-label-empty">No matching items</div>').removeAttr('hidden');
+            box.append('<div class="sx-label-empty">No matching orders</div>').removeAttr('hidden');
             return;
         }
         items.forEach(function (item) {
-            var meta = item.sku || item.barcode || '';
+            var meta = [item.phone || 'No phone', item.payment || ''].filter(Boolean).join(' · ');
             box.append(
-                '<button type="button" class="sx-label-result" data-id="' + item.id + '" data-name="' + escapeHtml(item.name) + '">' +
+                '<button type="button" class="sx-label-result" data-id="' + item.id + '" data-name="' + escapeHtml(item.name) + '" data-qty="' + (item.qty || 1) + '">' +
                     '<strong>' + escapeHtml(item.name) + '</strong>' +
                     (meta ? '<span>' + escapeHtml(meta) + '</span>' : '') +
                 '</button>'
@@ -159,7 +162,7 @@
     });
 
     $(document).on('click', '.sx-label-result', function () {
-        addItem({ id: $(this).data('id'), name: $(this).data('name') });
+        addItem({ id: $(this).data('id'), name: $(this).data('name'), qty: $(this).data('qty') });
     });
 
     $(document).on('click', '.sx-qty-plus', function () {
@@ -219,9 +222,9 @@
             return true;
         }
         if (window.Swal) {
-            Swal.fire({ icon: 'warning', title: 'Add an item', text: 'Search and add at least one item first.' });
+            Swal.fire({ icon: 'warning', title: 'Add an order', text: 'Search and add at least one order first.' });
         } else {
-            alert('Search and add at least one item first.');
+            alert('Search and add at least one order first.');
         }
         return false;
     }

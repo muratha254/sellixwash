@@ -14,6 +14,7 @@ return [
         'quotation' => 'QT-',
         'purchase_order' => 'PO-',
         'sale' => 'SL-',
+        'laundry_order' => 'LO-',
         'sale_return' => 'SR-',
         'purchase_return' => 'PR-',
         'goods_receipt' => 'GRN-',

@@ -25,6 +25,7 @@
         <li class="{{ $tab === 'basic' ? 'active' : '' }}"><a href="{{ route('settings.company', ['tab' => 'basic']) }}">Basic Settings</a></li>
         <li class="{{ $tab === 'receipt' ? 'active' : '' }}"><a href="{{ route('settings.company', ['tab' => 'receipt']) }}">Receipt Settings</a></li>
         <li class="{{ $tab === 'till' ? 'active' : '' }}"><a href="{{ route('settings.company', ['tab' => 'till']) }}">Till/Paybill Settings</a></li>
+        <li class="{{ $tab === 'messages' ? 'active' : '' }}"><a href="{{ route('settings.company', ['tab' => 'messages']) }}">Messages</a></li>
     </ul>
 
     <div class="tab-content" style="padding:18px;">
@@ -423,7 +424,7 @@
                     </div>
                 @endif
             </form>
-        @else
+        @elseif($tab === 'till')
             <form method="post" action="{{ route('settings.company.update') }}" class="sx-item-form">
                 @csrf
                 @method('PUT')
@@ -481,6 +482,49 @@
                         <div class="form-group">
                             <label>Swift Code</label>
                             <input type="text" name="bank_swift" class="form-control" value="{{ $v('bank_swift') }}" placeholder="Swift Code">
+                        </div>
+                    </div>
+                </div>
+                @if($canUpdate)
+                    <div class="sx-form-actions text-center">
+                        <button type="submit" class="btn btn-success">Update</button>
+                        <a href="{{ route('dashboard') }}" class="btn btn-warning">Close</a>
+                    </div>
+                @endif
+            </form>
+        @elseif($tab === 'messages')
+            <form method="post" action="{{ route('settings.company.update') }}" class="sx-item-form">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="tab" value="messages">
+                <h4 style="margin-top:0;">Ready for collection</h4>
+                <p class="text-muted">When an order is marked Ready for Collection, the customer gets this SMS through Africa's Talking. Use the phone number saved on the customer.</p>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="sms_enabled" value="1" @if(old('sms_enabled', $messaging['sms_enabled']) === '1') checked @endif> Send a message when laundry is ready</label>
+                        </div>
+                        <div class="checkbox">
+                            <label><input type="checkbox" name="sms_sandbox" value="1" @if(old('sms_sandbox', $messaging['sms_sandbox']) === '1') checked @endif> Use the Africa's Talking sandbox</label>
+                        </div>
+                        <div class="form-group">
+                            <label for="sms-username">Username</label>
+                            <input id="sms-username" name="sms_username" class="form-control" value="{{ old('sms_username', $messaging['sms_username']) }}" placeholder="sandbox or your live username">
+                        </div>
+                        <div class="form-group">
+                            <label for="sms-key">API key</label>
+                            <input id="sms-key" type="password" name="sms_api_key" class="form-control" value="" placeholder="{{ $messaging['sms_api_key_set'] ? 'Saved. Enter a new key to replace it.' : 'Paste the API key' }}" autocomplete="new-password">
+                        </div>
+                        <div class="form-group">
+                            <label for="sms-sender">Sender name</label>
+                            <input id="sms-sender" name="sms_sender" class="form-control" value="{{ old('sms_sender', $messaging['sms_sender']) }}" placeholder="Optional, for example LAUNDRY">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="sms-template">Message</label>
+                            <textarea id="sms-template" name="sms_ready_template" class="form-control" rows="6">{{ old('sms_ready_template', $messaging['sms_ready_template']) }}</textarea>
+                            <small class="text-muted">{name} is the customer, {order} is the order number, and {company} is the business name.</small>
                         </div>
                     </div>
                 </div>

@@ -17,8 +17,8 @@
 <div class="login-shell">
     <div class="login-card {{ $wide ? 'login-card-wide' : '' }}">
         <div class="login-card-body">
-            <div class="login-logo" aria-label="Sellix POS">
-                <span class="login-logo-prime">Sellix</span><span class="login-logo-pos">POS</span>
+            <div class="login-logo" aria-label="Laundry System">
+                <span class="login-logo-prime">Laundry</span><span class="login-logo-pos">System</span>
             </div>
 
             @if($step !== 'submitted')
@@ -41,12 +41,12 @@
         </div>
 
         <div class="login-card-footer">
-            <p>{{ optional($setting)->poweredByText() ?? 'Powered by Sellix POS' }}</p>
+            <p>{{ optional($setting)->poweredByText() ?? 'Powered by Laundry System' }}</p>
         </div>
     </div>
 
     <p class="login-copyright">
-        &copy; {{ date('Y') }}. {{ optional($setting)->poweredByText() ?? 'Powered by Sellix POS' }}
+        &copy; {{ date('Y') }}. {{ optional($setting)->poweredByText() ?? 'Powered by Laundry System' }}
     </p>
 </div>
 @endsection

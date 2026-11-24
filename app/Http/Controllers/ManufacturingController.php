@@ -426,13 +426,13 @@ class ManufacturingController extends Controller
             'product_id' => $bom->product_id,
             'product_name' => optional($bom->product)->name,
             'expected_production' => (float) $bom->expected_production,
-            'production_cost' => (float) $bom->production_cost,
+            'production_cost' => can_view_item_buying_price() ? (float) $bom->production_cost : null,
             'items' => $bom->items->map(fn (BomItem $item) => [
                 'product_id' => $item->product_id,
                 'name' => optional($item->product)->name,
-                'unit_price' => (float) $item->unit_price,
+                'unit_price' => can_view_item_buying_price() ? (float) $item->unit_price : null,
                 'quantity' => (float) $item->quantity,
-                'sub_total' => (float) $item->sub_total,
+                'sub_total' => can_view_item_buying_price() ? (float) $item->sub_total : null,
                 'description' => $item->description,
             ]),
         ]);
@@ -459,7 +459,9 @@ class ManufacturingController extends Controller
             return ! empty($row['product_id']) && ((float) ($row['quantity'] ?? 0)) > 0;
         })->map(function ($row) {
             $qty = round((float) $row['quantity'], 4);
-            $price = round((float) ($row['unit_price'] ?? 0), 2);
+            $price = can_view_item_buying_price()
+                ? round((float) ($row['unit_price'] ?? 0), 2)
+                : round((float) optional(Product::query()->find($row['product_id']))->purchase_price, 2);
 
             return [
                 'product_id' => (int) $row['product_id'],

@@ -67,7 +67,13 @@ class EnsureSubscription
             'billing.invoices.show',
             'owner.*',
             'pwa.manifest',
-            'pwa.sw'
+            'pwa.portal-manifest',
+            'pwa.sw',
+            'portal.home',
+            'portal.login',
+            'portal.book',
+            'portal.logout',
+            'portal.alerts'
         );
     }
 }

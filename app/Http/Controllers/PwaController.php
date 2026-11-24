@@ -8,20 +8,32 @@ class PwaController extends Controller
 {
     public function manifest(): Response
     {
+        $scope = rtrim(url('/'), '/') . '/';
+
+        return $this->manifestResponse($scope, $scope, fleet_system_name() . ' point of sale');
+    }
+
+    public function portalManifest(): Response
+    {
+        $scope = rtrim(url('/'), '/') . '/';
+
+        return $this->manifestResponse(route('portal.home'), $scope, 'Track your laundry and get a notice when it is ready for delivery.');
+    }
+
+    private function manifestResponse(string $startUrl, string $scope, string $description): Response
+    {
         $name = fleet_system_name();
         $short = fleet_system_short_name();
         if (mb_strlen($short) > 12) {
-            $short = 'Sellix';
+            $short = 'Laundry';
         }
 
-        $scope = rtrim(url('/'), '/') . '/';
-
         $payload = [
-            'id' => $scope,
+            'id' => $startUrl,
             'name' => $name,
             'short_name' => $short,
-            'description' => $name . ' point of sale',
-            'start_url' => $scope,
+            'description' => $description,
+            'start_url' => $startUrl,
             'scope' => $scope,
             'display' => 'standalone',
             'orientation' => 'portrait',

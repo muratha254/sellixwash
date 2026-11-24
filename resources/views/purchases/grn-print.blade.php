@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>{{ $systemName ?? 'Sellix POS' }} | {{ $receipt->number }}</title>
+    <title>{{ $systemName ?? 'Laundry System' }} | {{ $receipt->number }}</title>
     <style>
         body { font-family: Arial, Helvetica, sans-serif; color: #222; margin: 24px; background: #fff; }
         h2, h3 { margin: 0 0 6px; }
@@ -19,7 +19,7 @@
         <button onclick="window.print()">Print</button>
         <button onclick="window.close()">Close</button>
     </p>
-    <h2>{{ $companyName ?? 'Sellix POS' }}</h2>
+    <h2>{{ $companyName ?? 'Laundry System' }}</h2>
     <h3>Goods Received Note</h3>
     <div class="muted">{{ $receipt->number }} | {{ optional($receipt->received_at)->format('d-m-Y') }}</div>
     <p>
@@ -33,8 +33,10 @@
                 <th>#</th>
                 <th>Item</th>
                 <th>Qty</th>
+                @if(can_view_item_buying_price())
                 <th>Cost</th>
                 <th>Value</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -48,17 +50,21 @@
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ optional($item->product)->name ?: '-' }}</td>
                     <td>{{ rtrim(rtrim(number_format((float) $item->quantity_received, 4), '0'), '.') }}</td>
+                    @if(can_view_item_buying_price())
                     <td>Ksh {{ number_format((float) $item->unit_cost, 2) }}</td>
                     <td>Ksh {{ number_format($value, 2) }}</td>
+                    @endif
                 </tr>
             @endforeach
         </tbody>
+        @if(can_view_item_buying_price())
         <tfoot>
             <tr>
                 <th colspan="4">Total</th>
                 <th>Ksh {{ number_format($total, 2) }}</th>
             </tr>
         </tfoot>
+        @endif
     </table>
     <script>window.addEventListener('load', function () { window.print(); });</script>
 </body>

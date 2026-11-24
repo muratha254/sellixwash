@@ -44,6 +44,11 @@ class PurchaseListStatusTest extends TestCase
             ->assertOk()
             ->assertSee('Status')
             ->assertSee('Pending')
+            ->assertSee('Total Purchases')
+            ->assertSee('Pending Payments')
+            ->assertSee('New Purchase')
+            ->assertSee('Paid Amount')
+            ->assertSee('Kenchic Supplies')
             ->assertSee('sx-po-status-select', false)
             ->assertSee(route('purchases.status.update', $purchase), false);
 
@@ -81,6 +86,9 @@ class PurchaseListStatusTest extends TestCase
             ->get(route('suppliers.index'))
             ->assertOk()
             ->assertSee('Add Payment')
+            ->assertSee('New Supplier')
+            ->assertSee('Supplier Name')
+            ->assertSee('Purchase List')
             ->assertSee('Add Supplier Payment', false);
 
         $this->actingAsAdmin()

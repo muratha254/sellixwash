@@ -28,9 +28,13 @@
 
     <div class="sx-issued-head">
         <div class="sx-issued-col-item">Item Name</div>
+        @if(can_view_item_buying_price())
         <div class="sx-issued-col-price">Unit Price</div>
+        @endif
         <div class="sx-issued-col-qty">Qty</div>
+        @if(can_view_item_buying_price())
         <div class="sx-issued-col-sub">Sub Total</div>
+        @endif
         <div class="sx-issued-col-date">Date</div>
         <div class="sx-issued-col-action">
             <button type="button" class="btn btn-success sx-issued-add" id="sx-issued-add" title="Add line"><i class="fa fa-plus"></i></button>
@@ -52,10 +56,12 @@
         @endforeach
     </div>
 
+    @if(can_view_item_buying_price())
     <div class="sx-issued-grand">
         <label>Grand Total</label>
         <input type="text" id="sx-issued-grand" class="form-control" value="0.00" readonly>
     </div>
+    @endif
 
     <div class="sx-issued-submit">
         <button type="submit" class="btn btn-success"><i class="fa fa-floppy-o"></i> Submit</button>

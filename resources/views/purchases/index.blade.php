@@ -9,7 +9,7 @@
 @section('content')
 @include('layouts.partials.page-header', [
     'title' => 'Purchase List',
-    'subtitle' => 'View/Search Purchase',
+    'subtitle' => 'Manage your purchase orders and suppliers',
     'backUrl' => route('dashboard'),
     'breadcrumbs' => [
         ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
@@ -17,12 +17,63 @@
     ],
 ])
 
+@include('purchases.partials.section-tabs')
+
+<style>
+    .pl-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .pl-card { background: #fff; border: 1px solid #eceff3; border-top: 3px solid #3c8dbc; border-radius: 8px; padding: 12px 14px; }
+    .pl-card.amount { border-top-color: #00a65a; }
+    .pl-card.pending { border-top-color: #f39c12; }
+    .pl-card.suppliers { border-top-color: #605ca8; }
+    .pl-card span { display: block; color: #6b7280; font-size: 12px; }
+    .pl-card strong { font-size: 22px; }
+    .pl-pop { position: fixed; inset: 0; z-index: 3000; background: rgba(17, 24, 39, .45); display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px; overflow: auto; }
+    .pl-pop[hidden] { display: none !important; }
+    .pl-supplier-pop { z-index: 3200; }
+    .pl-create-supplier { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: transparent; color: #3c8dbc; font-weight: 700; }
+    .pl-supplier-card { width: min(460px, 100%); background: #fff; border-radius: 10px; padding: 16px 18px 18px; }
+    .pl-supplier-card h3 { margin: 0; }
+    .pl-supplier-card label { display: block; margin: 8px 0 4px; color: #6b7280; font-size: 12px; }
+    .pl-supplier-card input, .pl-supplier-card textarea { width: 100%; border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px; }
+    .pl-supplier-card textarea { height: 68px; }
+    .pl-supplier-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .pl-dialog { width: min(980px, 100%); background: #fff; border-radius: 10px; padding: 16px 18px 18px; }
+    .pl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .pl-head h3 { margin: 0; font-size: 18px; }
+    .pl-head-actions { display: flex; gap: 8px; }
+    .pl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .pl-grid label, .pl-bottom label { display: block; font-size: 12px; color: #6b7280; margin-bottom: 4px; }
+    .pl-grid input, .pl-grid select, .pl-bottom input, .pl-bottom select, .pl-bottom textarea, .pl-search input { width: 100%; height: 34px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 0 8px; }
+    .pl-search { display: flex; gap: 8px; margin: 12px 0; position: relative; }
+    .pl-search input { flex: 1; }
+    .pl-results { position: absolute; left: 0; right: 110px; top: 36px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; z-index: 2; max-height: 180px; overflow: auto; }
+    .pl-results button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 8px 10px; }
+    .pl-results button:hover { background: #f3f4f6; }
+    .pl-lines { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    .pl-lines th { font-size: 11px; color: #6b7280; text-align: left; border-bottom: 1px solid #eceff3; padding: 6px; }
+    .pl-lines td { padding: 6px; border-bottom: 1px solid #f3f4f6; }
+    .pl-lines input { width: 72px; height: 30px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 0 6px; }
+    .pl-lines .name { width: auto; }
+    .pl-bottom { display: grid; grid-template-columns: 1fr 1fr 220px; gap: 12px; }
+    .pl-bottom textarea { height: 68px; padding: 8px; }
+    .pl-totals p { display: flex; justify-content: space-between; margin: 4px 0; }
+    .pl-remove { border: 0; background: transparent; color: #dd4b39; }
+    @media (max-width: 900px) { .pl-cards, .pl-grid, .pl-bottom { grid-template-columns: 1fr; } }
+</style>
+
+<div class="pl-cards">
+    <div class="pl-card"><span>Total Purchases</span><strong>{{ $purchaseCount }}</strong></div>
+    <div class="pl-card amount"><span>Total Amount</span><strong>{{ $currencySymbol }} {{ number_format($purchaseTotal, 2) }}</strong></div>
+    <div class="pl-card pending"><span>Pending Payments</span><strong>{{ $currencySymbol }} {{ number_format($pendingPayments, 2) }}</strong></div>
+    <div class="pl-card suppliers"><span>Active Suppliers</span><strong>{{ $supplierCount }}</strong></div>
+</div>
+
 <div class="sx-box sx-items-card">
     <div class="sx-items-toolbar">
         <h3 class="sx-box-title" style="flex:none;margin:0;">Purchase List</h3>
         <div class="sx-toolbar-actions">
             @if($canCreate)
-                <a href="{{ route('purchases.create') }}" class="btn sx-btn-aqua" data-tour="new-purchase"><i class="fa fa-plus"></i> New Purchase</a>
+                <button type="button" class="btn sx-btn-aqua" id="pl-open" data-tour="new-purchase"><i class="fa fa-plus"></i> New Purchase</button>
             @endif
         </div>
     </div>
@@ -378,6 +429,326 @@
         </div>
     </div>
 </div>
+
+@if($canCreate)
+<div class="pl-pop" id="pl-pop" @if(! $errors->any()) hidden @endif>
+    <form class="pl-dialog" id="pl-form" method="post" action="{{ route('purchases.store') }}">
+        @csrf
+        <input type="hidden" name="status" value="received">
+        <div class="pl-head">
+            <h3>New Purchase</h3>
+            <div class="pl-head-actions">
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-default" data-pl-close>Close</button>
+            </div>
+        </div>
+        @if($errors->any())
+            <p style="color:#dd4b39;">{{ $errors->first() }}</p>
+        @endif
+        <div class="pl-grid">
+            <div>
+                <label>Store</label>
+                <input type="text" value="{{ $branchName }}" readonly>
+            </div>
+            <div>
+                <label for="pl-supplier">Supplier</label>
+                <select id="pl-supplier" name="supplier_id" required>
+                    <option value="">Supplier</option>
+                    @foreach($suppliers as $supplier)
+                        <option value="{{ $supplier->id }}" @if((string) old('supplier_id') === (string) $supplier->id) selected @endif>{{ $supplier->name }}</option>
+                    @endforeach
+                </select>
+                @if(auth()->user()->hasPermission('suppliers.create'))
+                    <button type="button" class="pl-create-supplier" id="pl-new-supplier">Create supplier</button>
+                @endif
+            </div>
+            <div>
+                <label for="pl-invoice">Invoice Number</label>
+                <input id="pl-invoice" name="reference_no" value="{{ old('reference_no') }}" placeholder="Invoice number">
+            </div>
+            <div>
+                <label for="pl-date">Date</label>
+                <input id="pl-date" type="date" name="order_date" value="{{ old('order_date', now()->toDateString()) }}" required>
+            </div>
+        </div>
+        <div class="pl-search">
+            <input id="pl-find" type="text" placeholder="Search Product" autocomplete="off">
+            <button type="button" class="btn btn-default" id="pl-add">+ Add Item</button>
+            <div class="pl-results" id="pl-results" hidden></div>
+        </div>
+        <table class="pl-lines">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Qty</th>
+                    <th>Rate</th>
+                    <th>Discount %</th>
+                    <th>Tax %</th>
+                    <th>Total</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="pl-rows"></tbody>
+        </table>
+        <div class="pl-bottom">
+            <div>
+                <label for="pl-paid">Paid Amount</label>
+                <input id="pl-paid" type="number" name="payment_amount" min="0" step="0.01" value="{{ old('payment_amount', '0') }}" placeholder="0">
+                <label for="pl-notes" style="margin-top:8px;">Notes / Remarks</label>
+                <textarea id="pl-notes" name="notes" placeholder="Enter note">{{ old('notes') }}</textarea>
+            </div>
+            <div>
+                <label for="pl-method">Payment Method</label>
+                <select id="pl-method" name="payment_method">
+                    <option value="">Choose payment method</option>
+                    @foreach($paymentMethods as $key => $label)
+                        <option value="{{ $key }}" @if(old('payment_method') === $key) selected @endif>{{ $label }}</option>
+                    @endforeach
+                </select>
+                <label for="pl-pay-notes" style="margin-top:8px;">Payment Remarks</label>
+                <textarea id="pl-pay-notes" name="payment_notes" placeholder="Enter payment remarks">{{ old('payment_notes') }}</textarea>
+            </div>
+            <div class="pl-totals">
+                <p><span>Sub Total</span> <b id="pl-sub">0.00</b></p>
+                <p><span>Discount</span> <b id="pl-disc">0.00</b></p>
+                <p><span>Taxable Amount</span> <b id="pl-taxable">0.00</b></p>
+                <p><span>Tax Amount</span> <b id="pl-tax">0.00</b></p>
+                <p><span>Gross Total</span> <b id="pl-gross">0.00</b></p>
+            </div>
+        </div>
+    </form>
+</div>
+@if(auth()->user()->hasPermission('suppliers.create'))
+<div class="pl-pop pl-supplier-pop" id="pl-supplier-pop" hidden>
+    <form class="pl-supplier-card" id="pl-supplier-form">
+        @csrf
+        <div class="pl-supplier-head">
+            <h3>New Supplier</h3>
+            <div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="button" class="btn btn-default" data-supplier-close>Close</button>
+            </div>
+        </div>
+        <p id="pl-supplier-error" style="color:#dd4b39;" hidden></p>
+        <label for="pl-supplier-name">Supplier Name</label>
+        <input id="pl-supplier-name" name="name" required>
+        <label for="pl-supplier-phone">Phone No.</label>
+        <input id="pl-supplier-phone" name="phone" required>
+        <label for="pl-supplier-email">Email Address</label>
+        <input id="pl-supplier-email" type="email" name="email">
+        <label for="pl-supplier-address">Address</label>
+        <textarea id="pl-supplier-address" name="address"></textarea>
+        <label for="pl-supplier-opening">Opening Balance</label>
+        <input id="pl-supplier-opening" type="number" step="0.01" name="opening_balance" value="0">
+    </form>
+</div>
+@endif
+<script>
+(function () {
+    var pop = document.getElementById('pl-pop');
+    var open = document.getElementById('pl-open');
+    var form = document.getElementById('pl-form');
+    var rowsEl = document.getElementById('pl-rows');
+    var find = document.getElementById('pl-find');
+    var results = document.getElementById('pl-results');
+    if (!pop || !form || !rowsEl) return;
+    document.body.appendChild(pop);
+    var supplierPop = document.getElementById('pl-supplier-pop');
+    var supplierOpen = document.getElementById('pl-new-supplier');
+    var supplierForm = document.getElementById('pl-supplier-form');
+    if (supplierPop && supplierOpen && supplierForm) {
+        document.body.appendChild(supplierPop);
+        supplierOpen.addEventListener('click', function () {
+            supplierPop.hidden = false;
+            document.getElementById('pl-supplier-name').focus();
+        });
+        supplierPop.addEventListener('click', function (event) {
+            if (event.target === supplierPop || event.target.hasAttribute('data-supplier-close')) {
+                supplierPop.hidden = true;
+            }
+        });
+        supplierForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            var error = document.getElementById('pl-supplier-error');
+            error.hidden = true;
+            var token = document.querySelector('meta[name="csrf-token"]');
+            fetch(@json(route('suppliers.store')), {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': token ? token.content : ''
+                },
+                body: new FormData(supplierForm)
+            }).then(function (response) {
+                return response.json().then(function (data) {
+                    return { ok: response.ok, data: data };
+                });
+            }).then(function (result) {
+                if (!result.ok) {
+                    var message = 'Could not save the supplier.';
+                    if (result.data && result.data.errors) {
+                        message = Object.values(result.data.errors)[0][0];
+                    } else if (result.data && result.data.message) {
+                        message = result.data.message;
+                    }
+                    error.textContent = message;
+                    error.hidden = false;
+                    return;
+                }
+                var select = document.getElementById('pl-supplier');
+                var option = document.createElement('option');
+                option.value = result.data.id;
+                option.textContent = result.data.name;
+                option.selected = true;
+                select.appendChild(option);
+                supplierForm.reset();
+                document.getElementById('pl-supplier-opening').value = '0';
+                supplierPop.hidden = true;
+            }).catch(function () {
+                error.textContent = 'Could not save the supplier.';
+                error.hidden = false;
+            });
+        });
+    }
+    var lines = @json($oldLines);
+    var seeCost = @json((bool) $canSeeCost);
+    var money = @json($currencySymbol);
+    var timer = null;
+
+    function show() { pop.hidden = false; }
+    function hide() { pop.hidden = true; }
+    if (open) open.addEventListener('click', show);
+    pop.addEventListener('click', function (event) {
+        if (event.target === pop || event.target.hasAttribute('data-pl-close')) hide();
+    });
+
+    function lineTotal(line) {
+        var base = line.quantity * line.rate;
+        var discount = base * (line.discount / 100);
+        var taxable = base - discount;
+        var tax = taxable * (line.tax / 100);
+        return { base: base, discount: discount, taxable: taxable, tax: tax, total: taxable + tax };
+    }
+
+    function paint() {
+        rowsEl.innerHTML = '';
+        var sub = 0, disc = 0, taxable = 0, tax = 0, gross = 0;
+        lines.forEach(function (line, index) {
+            var parts = lineTotal(line);
+            sub += parts.base;
+            disc += parts.discount;
+            taxable += parts.taxable;
+            tax += parts.tax;
+            gross += parts.total;
+            var tr = document.createElement('tr');
+            tr.innerHTML =
+                '<td>' + (index + 1) + '</td>' +
+                '<td class="name">' + line.name +
+                    '<input type="hidden" name="items[' + index + '][product_id]" value="' + line.id + '">' +
+                '</td>' +
+                '<td><input type="number" min="0.001" step="0.001" name="items[' + index + '][quantity]" value="' + line.quantity + '" data-field="quantity" data-index="' + index + '"></td>' +
+                '<td><input type="number" min="0" step="0.01" name="items[' + index + '][unit_cost]" value="' + line.rate + '" data-field="rate" data-index="' + index + '"' + (seeCost ? '' : ' readonly') + '></td>' +
+                '<td><input type="number" min="0" step="0.01" name="items[' + index + '][discount_percent]" value="' + line.discount + '" data-field="discount" data-index="' + index + '"></td>' +
+                '<td><input type="number" min="0" step="0.01" name="items[' + index + '][tax_rate]" value="' + line.tax + '" data-field="tax" data-index="' + index + '"></td>' +
+                '<td>' + money + ' ' + parts.total.toFixed(2) + '</td>' +
+                '<td><button type="button" class="pl-remove" data-remove="' + index + '">&times;</button></td>';
+            rowsEl.appendChild(tr);
+        });
+        if (!lines.length) {
+            rowsEl.innerHTML = '<tr><td colspan="8">Search for a product, then add it.</td></tr>';
+        }
+        document.getElementById('pl-sub').textContent = sub.toFixed(2);
+        document.getElementById('pl-disc').textContent = disc.toFixed(2);
+        document.getElementById('pl-taxable').textContent = taxable.toFixed(2);
+        document.getElementById('pl-tax').textContent = tax.toFixed(2);
+        document.getElementById('pl-gross').textContent = gross.toFixed(2);
+        form.dataset.gross = String(gross);
+    }
+
+    function addProduct(product) {
+        var existing = lines.filter(function (line) { return line.id === product.id; })[0];
+        if (existing) {
+            existing.quantity = Math.round((existing.quantity + 1) * 1000) / 1000;
+        } else {
+            lines.push({
+                id: product.id,
+                name: product.name,
+                quantity: 1,
+                rate: parseFloat(product.purchase_price || product.rate || 0) || 0,
+                discount: 0,
+                tax: parseFloat(product.tax_rate || 0) || 0
+            });
+        }
+        find.value = '';
+        results.hidden = true;
+        paint();
+    }
+
+    rowsEl.addEventListener('input', function (event) {
+        var field = event.target.getAttribute('data-field');
+        if (!field) return;
+        var line = lines[parseInt(event.target.getAttribute('data-index'), 10)];
+        var value = parseFloat(event.target.value);
+        if (isNaN(value) || value < 0) value = 0;
+        if (field === 'quantity' && value <= 0) value = 0.001;
+        line[field] = value;
+        paint();
+    });
+    rowsEl.addEventListener('click', function (event) {
+        var index = event.target.getAttribute('data-remove');
+        if (index === null) return;
+        lines.splice(parseInt(index, 10), 1);
+        paint();
+    });
+
+    document.getElementById('pl-add').addEventListener('click', function () {
+        var first = results.querySelector('button');
+        if (first) first.click();
+        else find.focus();
+    });
+
+    find.addEventListener('input', function () {
+        clearTimeout(timer);
+        var q = find.value.trim();
+        if (q.length < 1) { results.hidden = true; return; }
+        timer = setTimeout(function () {
+            fetch(@json($searchUrl) + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+                .then(function (response) { return response.json(); })
+                .then(function (items) {
+                    results.innerHTML = '';
+                    (items || []).forEach(function (item) {
+                        var button = document.createElement('button');
+                        button.type = 'button';
+                        button.textContent = item.name;
+                        button.addEventListener('click', function () { addProduct(item); });
+                        results.appendChild(button);
+                    });
+                    results.hidden = !items || !items.length;
+                });
+        }, 200);
+    });
+
+    form.addEventListener('submit', function (event) {
+        var gross = parseFloat(form.dataset.gross || '0');
+        var paid = parseFloat(document.getElementById('pl-paid').value || '0');
+        if (!lines.length) {
+            event.preventDefault();
+            alert('Add an item first.');
+            return;
+        }
+        if (paid - gross > 0.009) {
+            event.preventDefault();
+            alert('Paid amount cannot be more than the gross total. Enter the amount received, including a part payment.');
+        }
+    });
+
+    paint();
+    if (!pop.hidden) show();
+})();
+</script>
+@endif
 @endsection
 
 @push('scripts')

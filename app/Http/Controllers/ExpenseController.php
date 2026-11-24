@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Branch;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Supplier;
@@ -12,30 +13,101 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ExpenseController extends Controller
 {
     public function index(Request $request)
     {
         $this->authorizePermission('expenses.view');
+        $this->ensureCategories();
 
-        $form = $request->input('form', 'all');
-        $query = Expense::query()
-            ->with(['category', 'vendor', 'user'])
-            ->orderByDesc('expense_date')
-            ->orderByDesc('id');
-
-        if (in_array($form, [Expense::TYPE_DIRECT, Expense::TYPE_BILL], true)) {
-            $query->where('entry_type', $form);
+        $user = auth()->user();
+        $tab = $request->query('tab') === 'categories' ? 'categories' : 'list';
+        $category = (int) $request->query('category', 0);
+        $month = trim((string) $request->query('month', ''));
+        if (! preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $month = '';
         }
+        $from = $this->dateQuery($request->query('from'));
+        $to = $this->dateQuery($request->query('to'));
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+        $sort = $request->query('sort') === 'asc' ? 'asc' : 'desc';
+        $search = trim((string) $request->query('q', ''));
+        $branches = Branch::query()->where('is_active', true)->orderBy('name')->get();
+        $store = (int) $request->query('store', 0);
+        if (! $user->canSwitchBranches() || ! $branches->contains('id', $store)) {
+            $store = 0;
+        }
+
+        $query = Expense::query()
+            ->with(['category', 'user', 'branch', 'vendor'])
+            ->when($store > 0, function ($query) use ($store) {
+                $query->where('branch_id', $store);
+            })
+            ->when($category > 0, function ($query) use ($category) {
+                $query->where('expense_category_id', $category);
+            })
+            ->when($from !== '' || $to !== '', function ($query) use ($from, $to) {
+                $query->when($from !== '', function ($inner) use ($from) {
+                    $inner->whereDate('expense_date', '>=', $from);
+                })->when($to !== '', function ($inner) use ($to) {
+                    $inner->whereDate('expense_date', '<=', $to);
+                });
+            }, function ($query) use ($month) {
+                if ($month === '') {
+                    return;
+                }
+                $start = $month . '-01';
+                $query->whereDate('expense_date', '>=', $start)
+                    ->whereDate('expense_date', '<=', \Carbon\Carbon::parse($start)->endOfMonth()->toDateString());
+            })
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($inner) use ($search) {
+                    $inner->where('description', 'like', '%' . $search . '%')
+                        ->orWhere('notes', 'like', '%' . $search . '%');
+                });
+            })
+            ->orderBy('expense_date', $sort)
+            ->orderBy('id', $sort);
+
+        if ($request->query('export') === 'csv') {
+            return $this->csv($query->get());
+        }
+
+        $expenses = $query->get();
+        $partialExpenses = $expenses->where('status', Expense::STATUS_PARTIAL);
 
         return view('expenses.index', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'expenses.index',
-            'expenses' => $query->get(),
-            'form' => $form,
-            'canCreate' => auth()->user()->hasPermission('expenses.create'),
-            'canUpdate' => auth()->user()->hasPermission('expenses.update'),
-            'canDelete' => auth()->user()->hasPermission('expenses.delete'),
+            'expenses' => $expenses,
+            'categories' => ExpenseCategory::query()->orderBy('name')->get(),
+            'tab' => $tab,
+            'category' => $category,
+            'month' => $month,
+            'from' => $from,
+            'to' => $to,
+            'sort' => $sort,
+            'search' => $search,
+            'store' => $store,
+            'branches' => $branches,
+            'canSwitch' => $user->canSwitchBranches(),
+            'branchName' => optional(Branch::query()->find($this->currentBranchId()))->name ?: 'Store',
+            'total' => round((float) $expenses->sum('amount'), 2),
+            'paidTotal' => round((float) $expenses->where('status', Expense::STATUS_PAID)->sum('amount'), 2),
+            'partialTotal' => round((float) $partialExpenses->sum('amount'), 2),
+            'partialPaid' => round((float) $partialExpenses->sum('paid_amount'), 2),
+            'unpaidTotal' => round((float) $expenses->where('status', Expense::STATUS_UNPAID)->sum(function ($row) {
+                return max(0, (float) $row->amount - (float) $row->paid_amount);
+            }), 2),
+            'methods' => config('sellix.payment_methods', []),
+            'suppliers' => Supplier::query()->orderBy('name')->get(),
+            'currencySymbol' => optional($user->company)->currency_symbol ?: 'KSh',
+            'canCreate' => $user->hasPermission('expenses.create'),
+            'canUpdate' => $user->hasPermission('expenses.update'),
+            'canDelete' => $user->hasPermission('expenses.delete'),
         ]));
     }
 
@@ -67,6 +139,12 @@ class ExpenseController extends Controller
         $data = $this->validated($request);
         $data['company_id'] = auth()->user()->company_id;
         $data['branch_id'] = $this->currentBranchId();
+        if ($request->filled('branch_id') && auth()->user()->canSwitchBranches()) {
+            $branch = Branch::query()->whereKey($request->input('branch_id'))->first();
+            if ($branch) {
+                $data['branch_id'] = $branch->id;
+            }
+        }
         $data['user_id'] = auth()->id();
         $data['number'] = $numbers->next((int) $data['company_id'], 'expense');
         $data['attachment_path'] = $this->storeAttachment($request);
@@ -175,27 +253,35 @@ class ExpenseController extends Controller
         $type = $request->input('entry_type', Expense::TYPE_DIRECT);
         $isBill = $type === Expense::TYPE_BILL;
         $accounts = array_keys(config('sellix.payment_methods', []));
+        $choice = $request->input('payment_status');
+        if (! in_array($choice, [Expense::STATUS_PAID, Expense::STATUS_PARTIAL, Expense::STATUS_UNPAID], true)) {
+            $choice = null;
+        }
+        $requireAccount = ! $isBill && $choice !== Expense::STATUS_UNPAID;
 
         $data = $request->validate([
             'entry_type' => ['required', Rule::in([Expense::TYPE_DIRECT, Expense::TYPE_BILL])],
             'expense_date' => 'required|date',
             'expense_category_id' => [
-                'required',
+                'nullable',
                 Rule::exists('expense_categories', 'id')->where(function ($query) use ($companyId) {
                     $query->where('company_id', $companyId);
                 }),
             ],
+            'purpose' => 'nullable|string|max:255',
             'vendor_id' => [
                 $isBill ? 'required' : 'nullable',
                 Rule::exists('suppliers', 'id')->where(function ($query) use ($companyId) {
                     $query->where('company_id', $companyId);
                 }),
             ],
-            'paying_account' => [$isBill ? 'nullable' : 'required', Rule::in($accounts)],
+            'paying_account' => [$requireAccount ? 'required' : 'nullable', Rule::in($accounts)],
+            'payment_status' => ['nullable', Rule::in([Expense::STATUS_PAID, Expense::STATUS_PARTIAL, Expense::STATUS_UNPAID])],
+            'paid_amount' => 'nullable|numeric|min:0',
             'amount' => 'required|numeric|min:0.01',
             'voucher_no' => 'nullable|string|max:100',
             'vat_type' => ['required', Rule::in([Expense::VAT_EXEMPT, Expense::VAT_EXCLUSIVE, Expense::VAT_INCLUSIVE])],
-            'notes' => 'required|string|max:2000',
+            'notes' => 'nullable|string|max:2000',
             'attachment' => 'nullable|file|max:5120',
         ]);
 
@@ -209,9 +295,28 @@ class ExpenseController extends Controller
             $vatAmount = round($amount - ($amount / (1 + $rate)), 2);
         }
 
-        $account = $data['paying_account'] ?? null;
+        $account = ($data['paying_account'] ?? null) ?: null;
+        if ($choice === Expense::STATUS_UNPAID) {
+            $account = null;
+        }
         $paidAmount = $expense ? (float) $expense->paid_amount : 0.0;
-        if (! $expense) {
+        if (! $expense && $choice === Expense::STATUS_UNPAID) {
+            $paidAmount = 0.0;
+        } elseif (! $expense && $choice === Expense::STATUS_PARTIAL) {
+            $paidAmount = round((float) ($data['paid_amount'] ?? 0), 2);
+            if ($paidAmount <= 0) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Enter the amount already paid.',
+                ]);
+            }
+            if ($paidAmount > $amount) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Amount paid cannot be more than the expense amount.',
+                ]);
+            }
+        } elseif (! $expense && $choice === Expense::STATUS_PAID) {
+            $paidAmount = $amount;
+        } elseif (! $expense) {
             $paidAmount = $isBill && empty($account) ? 0.0 : $amount;
         } elseif ($expense->isPaid()) {
             $paidAmount = $amount;
@@ -226,12 +331,19 @@ class ExpenseController extends Controller
             $status = Expense::STATUS_PARTIAL;
         }
 
-        $category = ExpenseCategory::query()->find($data['expense_category_id']);
+        $categoryId = ($data['expense_category_id'] ?? null) ?: null;
+        $category = $categoryId ? ExpenseCategory::query()->find($categoryId) : null;
+        $purpose = trim((string) ($data['purpose'] ?? ''));
+        $notes = trim((string) ($data['notes'] ?? ''));
+        $description = $purpose !== '' ? $purpose : ($notes !== '' ? $notes : (optional($category)->name ?: 'Expense'));
+        if ($notes === '') {
+            $notes = $description;
+        }
 
         return [
             'entry_type' => $data['entry_type'],
             'expense_date' => $data['expense_date'],
-            'expense_category_id' => $data['expense_category_id'],
+            'expense_category_id' => $categoryId,
             'vendor_id' => $data['vendor_id'] ?? null,
             'paying_account' => $account,
             'payment_method' => $account,
@@ -240,10 +352,38 @@ class ExpenseController extends Controller
             'vat_type' => $vatType,
             'vat_amount' => $vatAmount,
             'voucher_no' => $data['voucher_no'] ?? null,
-            'notes' => $data['notes'],
-            'description' => $data['notes'] ?: optional($category)->name ?: 'Expense',
+            'notes' => $notes,
+            'description' => $description,
             'status' => $status,
         ];
+    }
+
+    private function csv($expenses)
+    {
+        $handle = fopen('php://temp', 'r+');
+        fputcsv($handle, ['Date', 'Amount', 'Expense', 'Category', 'Supplier', 'Store', 'Tax', 'Payment Mode', 'Status', 'Created By']);
+        foreach ($expenses as $row) {
+            fputcsv($handle, [
+                optional($row->expense_date)->format('Y-m-d'),
+                number_format((float) $row->amount, 2, '.', ''),
+                $row->description,
+                optional($row->category)->name ?: '',
+                optional($row->vendor)->name ?: '',
+                optional($row->branch)->name ?: '',
+                $row->vat_type === Expense::VAT_EXEMPT ? 'No' : 'Yes',
+                $row->payModeLabel(),
+                $row->statusLabel(),
+                optional($row->user)->name ?: '',
+            ]);
+        }
+        rewind($handle);
+        $csv = stream_get_contents($handle);
+        fclose($handle);
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="expenses.csv"',
+        ]);
     }
 
     private function formData(Expense $expense): array
@@ -279,6 +419,13 @@ class ExpenseController extends Controller
                 'is_active' => true,
             ]);
         }
+    }
+
+    private function dateQuery($value): string
+    {
+        $value = trim((string) $value);
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : '';
     }
 
     private function storeAttachment(Request $request): ?string

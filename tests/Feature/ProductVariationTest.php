@@ -211,7 +211,7 @@ class ProductVariationTest extends TestCase
             'name' => 'Plain Shirt',
             'has_variants' => '0',
             'opening_stock' => 4,
-        ]))->assertRedirect(route('products.index'));
+        ]))->assertRedirect(route('dashboard'));
 
         $plain = Product::query()->where('name', 'Plain Shirt')->firstOrFail();
         $this->assertFalse((bool) $plain->has_variants);
@@ -266,7 +266,7 @@ class ProductVariationTest extends TestCase
                 'attributes' => $attributes,
                 'variations' => $variations,
             ]),
-        ]))->assertRedirect(route('products.index'));
+        ]))->assertRedirect(route('dashboard'));
 
         return Product::query()->where('name', 'Campus Shirt')->with('variants')->firstOrFail();
     }

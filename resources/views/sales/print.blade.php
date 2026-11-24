@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>{{ $systemName ?? 'Sellix POS' }} | {{ $sale->documentNumber() }}</title>
+    <title>{{ $systemName ?? 'Laundry System' }} | {{ $sale->documentNumber() }}</title>
     <style>
         body { font-family: Arial, Helvetica, sans-serif; color: #222; margin: 24px; background: #fff; }
         h1, h2, h3 { margin: 0 0 6px; }
@@ -46,7 +46,7 @@
             @if(!empty($companyLogoUrl))
                 <img src="{{ $companyLogoUrl }}" alt="{{ $companyName }}">
             @endif
-            <h2>{{ $profile['companyName'] ?? $companyName ?? 'Sellix POS' }}</h2>
+            <h2>{{ $profile['companyName'] ?? $companyName ?? 'Laundry System' }}</h2>
             @if(!empty($profile['companyAddress']) && $profile['companyAddress'] !== '-')
                 <div class="muted">{{ $profile['companyAddress'] }}</div>
             @endif

@@ -273,7 +273,7 @@ class SubscriptionLifecycleTest extends TestCase
         $this->actingAs($admin)->get(route('reports.sales.sales'))->assertOk();
         $this->actingAs($admin)->get(route('manufacturing.bom.index'))->assertOk();
         $this->actingAs($admin)->withSession(['current_branch_id' => $this->branch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk();
     }
 
@@ -309,9 +309,9 @@ class SubscriptionLifecycleTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->branch->id])
-            ->get(route('products.index'))
+            ->get(route('pos.catalog'))
             ->assertOk()
-            ->assertDontSee('SECRET-OTHER-COMPANY-ITEM');
+            ->assertJsonMissing(['name' => 'SECRET-OTHER-COMPANY-ITEM']);
 
         $this->actingAsAdmin()->get(route('products.show', $secret))->assertNotFound();
     }

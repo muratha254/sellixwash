@@ -77,6 +77,65 @@ body.fleet-app {
     text-overflow: ellipsis;
 }
 
+.laundry-sidebar {
+    background: #1c252b;
+    color: #c6ccd2;
+}
+
+.laundry-brand {
+    background: #111;
+    color: #fff;
+    min-height: 50px;
+    padding: 0 16px;
+    border-bottom: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.laundry-sidebar .fleet-menu-heading {
+    display: none;
+}
+
+.laundry-sidebar .fleet-menu > li > a,
+.laundry-sidebar .fleet-menu > li > form > button {
+    color: #c6ccd2;
+    margin: 0;
+    border-radius: 0;
+    border-left: 3px solid transparent;
+}
+
+.laundry-sidebar .fleet-menu > li > a:hover,
+.laundry-sidebar .fleet-menu > li.open > a {
+    background: #243038;
+    color: #fff;
+    border-left-color: #c9a027;
+}
+
+.laundry-sidebar .fleet-menu > li.active > a {
+    background: #151c21;
+    color: #fff;
+    border-left-color: #c9a027;
+}
+
+.laundry-sidebar .fleet-menu > li.active > a .fa {
+    color: #c9a027;
+}
+
+.laundry-sidebar .fleet-submenu {
+    background: rgba(0, 0, 0, .15);
+}
+
+.laundry-sidebar .fleet-submenu a {
+    color: #b8c4d4;
+}
+
+.laundry-sidebar .fleet-submenu li.active > a,
+.laundry-sidebar .fleet-submenu a:hover {
+    background: rgba(255, 255, 255, .06);
+    color: #fff;
+    border-left-color: #c9a027;
+}
+
 .fleet-menu {
     list-style: none;
     margin: 0;
@@ -96,6 +155,19 @@ body.fleet-app {
 
 .fleet-menu > li > a .menu-label {
     flex: 1;
+}
+
+.fleet-menu > li > a .menu-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #c9a027;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
 }
 
 .fleet-menu > li > a .menu-caret {

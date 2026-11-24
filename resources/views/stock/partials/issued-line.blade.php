@@ -16,15 +16,19 @@
                 @endforeach
             </select>
         </div>
+        @if(can_view_item_buying_price())
         <div class="sx-issued-col-price">
             <input type="number" step="0.01" min="0" name="items[{{ $index }}][unit_price]" class="form-control sx-issued-price" value="{{ $unitPrice }}" placeholder="Unit Price">
         </div>
+        @endif
         <div class="sx-issued-col-qty">
             <input type="number" step="0.01" min="0.01" name="items[{{ $index }}][quantity]" class="form-control sx-issued-qty" value="{{ $qty }}" required>
         </div>
+        @if(can_view_item_buying_price())
         <div class="sx-issued-col-sub">
             <input type="text" class="form-control sx-issued-sub" value="{{ $subtotal }}" readonly tabindex="-1">
         </div>
+        @endif
         <div class="sx-issued-col-date">
             <input type="date" name="items[{{ $index }}][issued_at]" class="form-control" value="{{ $issuedAt }}" required>
         </div>

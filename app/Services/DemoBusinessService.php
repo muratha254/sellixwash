@@ -47,7 +47,7 @@ class DemoBusinessService
         if (! $company) {
             $password = Str::random(40);
             $provisioned = $this->provisioner->provision([
-                'name' => 'Sellix Demo Shop',
+                'name' => 'Laundry Demo Shop',
                 'owner_name' => 'Demo Manager',
                 'slug' => self::SLUG,
                 'email' => 'demo@sellix.invalid',

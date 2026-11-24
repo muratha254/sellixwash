@@ -61,7 +61,7 @@ class ProductUnitConversionTest extends TestCase
             'manage_stock' => '1',
             'for_sale' => '1',
             'opening_stock' => 10,
-        ])->assertRedirect(route('products.index'));
+        ])->assertRedirect(route('dashboard'));
 
         $created = Product::query()->where('name', 'Dairy Meal Create')->firstOrFail();
         $this->assertEquals(90.0, (float) $created->purchase_to_base);
@@ -100,18 +100,18 @@ class ProductUnitConversionTest extends TestCase
             'opening_stock_unit' => 'purchase',
         ];
 
-        $this->actingAsAdmin()->post(route('products.store'), $payload)->assertRedirect(route('products.index'));
+        $this->actingAsAdmin()->post(route('products.store'), $payload)->assertRedirect(route('dashboard'));
         $created = Product::query()->where('name', 'Dairy Meal Edit Stock')->firstOrFail();
 
         $edit = $this->actingAsAdmin()->get(route('products.edit', $created));
         $edit->assertOk();
         $this->assertMatchesRegularExpression('/id="opening_stock"[^>]*value="10"/', $edit->getContent());
 
-        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('products.index'));
+        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('dashboard'));
         $this->assertEquals(900.0, $this->stockQty(null, $created->id));
 
         $payload['opening_stock'] = 11;
-        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('products.index'));
+        $this->actingAsAdmin()->put(route('products.update', $created), $payload)->assertRedirect(route('dashboard'));
         $this->assertEquals(990.0, $this->stockQty(null, $created->id));
     }
 
@@ -278,14 +278,6 @@ class ProductUnitConversionTest extends TestCase
             'sell_as' => 'base',
             'quantity' => 10,
         ]], 500)->assertOk();
-
-        $this->actingAsAdmin()
-            ->get(route('products.index'))
-            ->assertOk()
-            ->assertSee('Dairy Meal')
-            ->assertSee('Stock')
-            ->assertSee('Sold')
-            ->assertSee('Remaining');
 
         $this->feed->update(['wholesale_price' => 3600, 'base_selling_price' => 50]);
         $this->actingAsAdmin()

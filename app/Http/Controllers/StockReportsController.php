@@ -16,7 +16,7 @@ class StockReportsController extends Controller
         return $this->catalogPage($request, 'reports.stock.price-list', 'Price List', 'reports.stock.price-list', function ($generated, $branchId, $filters) {
             return $generated ? $this->reports->priceListRows($branchId, $filters) : collect();
         }, [
-            'display_cost' => $request->input('display_cost', 'hide'),
+            'display_cost' => can_view_item_buying_price() ? $request->input('display_cost', 'hide') : 'hide',
             'price_category' => $request->input('price_category', 'retail'),
         ]);
     }

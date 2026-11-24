@@ -25,7 +25,7 @@
             </a>
             <a href="{{ route('sales.index') }}" class="pos-top-link"><i class="fa fa-list"></i> Sales List</a>
             <a href="{{ route('pos.index') }}" class="pos-top-link"><i class="fa fa-file-text-o"></i> New Invoice</a>
-            <a href="{{ route('products.index') }}" class="pos-top-link"><i class="fa fa-cube"></i> Stock List</a>
+            <a href="{{ route('stock.manager') }}" class="pos-top-link"><i class="fa fa-cube"></i> Stock List</a>
         </div>
         <div class="pos-top-actions">
             <a href="{{ route('dashboard') }}" class="pos-top-link"><i class="fa fa-dashboard"></i> Dashboard</a>

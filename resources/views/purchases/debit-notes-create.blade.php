@@ -102,9 +102,11 @@
                     </tbody>
                 </table>
             </div>
+            @if(can_view_item_buying_price())
             <div class="text-right" style="margin-top:12px;">
                 <strong>Debit Total: <span id="sx-dn-grand">Ksh 0.00</span></strong>
             </div>
+            @endif
         </div>
     </div>
 
@@ -129,8 +131,13 @@
     function recalc() {
         var total = 0;
         $('#sx-dn-items tbody tr').each(function () {
+            var costInput = $(this).find('.sx-dn-cost');
+            if (!costInput.length) {
+                $(this).find('.sx-dn-line').text('-');
+                return;
+            }
             var qty = parseFloat($(this).find('.sx-dn-qty').val()) || 0;
-            var cost = parseFloat($(this).find('.sx-dn-cost').val()) || 0;
+            var cost = parseFloat(costInput.val()) || 0;
             var line = qty * cost;
             $(this).find('.sx-dn-line').text(money(line));
             total += line;
@@ -160,7 +167,7 @@
                         '<td>' + item.received + '</td>' +
                         '<td>' + item.returned + '</td>' +
                         '<td>' + item.available + '</td>' +
-                        '<td><input type="hidden" class="sx-dn-cost" value="' + item.unit_cost + '">' + money(item.unit_cost) + '</td>' +
+                        '<td>' + (item.unit_cost == null ? '-' : ('<input type="hidden" class="sx-dn-cost" value="' + item.unit_cost + '">' + money(item.unit_cost))) + '</td>' +
                         '<td><input type="number" step="0.0001" min="0" max="' + item.available + '" name="items[' + i + '][quantity]" class="form-control sx-dn-qty" placeholder="0"></td>' +
                         '<td class="sx-dn-line">Ksh 0.00</td>' +
                     '</tr>'

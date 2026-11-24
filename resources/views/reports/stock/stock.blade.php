@@ -93,12 +93,12 @@
                         <th>Item Name</th>
                         <th>Category</th>
                         <th>Brand</th>
-                        <th class="text-right">Purchase Price</th>
+                        @if(can_view_item_buying_price())<th class="text-right">Purchase Price</th>@endif
                         <th class="text-right">Sales Price</th>
                         <th class="text-right">Stock</th>
                         <th>Equivalent</th>
                         <th class="text-right">Reorder</th>
-                        <th class="text-right">Value</th>
+                        @if(can_view_item_buying_price())<th class="text-right">Value</th>@endif
                     </tr>
                 </thead>
                 <tbody>
@@ -109,12 +109,12 @@
                             <td>{{ $row['item'] }}</td>
                             <td>{{ $row['category'] }}</td>
                             <td>{{ $row['brand'] }}</td>
-                            <td class="text-right">{{ number_format($row['purchase_price'], 2) }}</td>
+                            @if(can_view_item_buying_price())<td class="text-right">{{ number_format($row['purchase_price'], 2) }}</td>@endif
                             <td class="text-right">{{ number_format($row['selling_price'], 2) }}</td>
                             <td class="text-right">{{ number_format($row['stock'], 2) }}</td>
                             <td>{{ $row['stock_display'] ?? '' }}</td>
                             <td class="text-right">{{ number_format($row['reorder'], 2) }}</td>
-                            <td class="text-right">{{ number_format($row['value'], 2) }}</td>
+                            @if(can_view_item_buying_price())<td class="text-right">{{ number_format($row['value'], 2) }}</td>@endif
                         </tr>
                     @empty
                         <tr><td colspan="10">No records found.</td></tr>

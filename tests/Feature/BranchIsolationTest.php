@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ProductBranchStock;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Services\InventoryService;
 use App\Support\PermissionCatalog;
 use Illuminate\Support\Carbon;
@@ -76,14 +77,14 @@ class BranchIsolationTest extends TestCase
     {
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->branch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-A-PRODUCT')
             ->assertDontSee('TEST-BRANCH-B-PRODUCT');
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-B-PRODUCT')
             ->assertDontSee('TEST-BRANCH-A-PRODUCT');
@@ -102,7 +103,7 @@ class BranchIsolationTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->branch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-A-PRODUCT');
 
@@ -216,7 +217,7 @@ class BranchIsolationTest extends TestCase
             ->assertRedirect();
 
         $this->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-B-PRODUCT')
             ->assertDontSee('TEST-BRANCH-A-PRODUCT');
@@ -261,19 +262,19 @@ class BranchIsolationTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->branch->id])
-            ->get(route('products.index'))
+            ->get(route('pos.catalog'))
             ->assertOk()
-            ->assertSee('BRANCH-A-ONLY-SERVICE')
-            ->assertDontSee('UNASSIGNED-SHARED-ITEM')
-            ->assertDontSee('TEST-BRANCH-B-PRODUCT');
+            ->assertJsonFragment(['name' => 'BRANCH-A-ONLY-SERVICE'])
+            ->assertJsonMissing(['name' => 'UNASSIGNED-SHARED-ITEM'])
+            ->assertJsonMissing(['name' => 'TEST-BRANCH-B-PRODUCT']);
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('pos.catalog'))
             ->assertOk()
-            ->assertDontSee('BRANCH-A-ONLY-SERVICE')
-            ->assertDontSee('UNASSIGNED-SHARED-ITEM')
-            ->assertDontSee('TEST-BRANCH-A-PRODUCT');
+            ->assertJsonMissing(['name' => 'BRANCH-A-ONLY-SERVICE'])
+            ->assertJsonMissing(['name' => 'UNASSIGNED-SHARED-ITEM'])
+            ->assertJsonMissing(['name' => 'TEST-BRANCH-A-PRODUCT']);
     }
 
     public function test_a_received_transfer_is_what_makes_an_item_visible_at_the_other_branch(): void
@@ -292,7 +293,7 @@ class BranchIsolationTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertDontSee('TEST-BRANCH-A-PRODUCT');
 
@@ -308,7 +309,7 @@ class BranchIsolationTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-A-PRODUCT');
 
@@ -355,7 +356,7 @@ class BranchIsolationTest extends TestCase
                 'opening_stock' => 6,
                 'opening_stock_unit' => 'base',
             ])
-            ->assertRedirect(route('products.index'))
+            ->assertRedirect(route('dashboard'))
             ->assertSessionHas('success');
 
         $this->assertSame(1, Product::query()->where('sku', $this->productA->sku)->count());
@@ -364,7 +365,7 @@ class BranchIsolationTest extends TestCase
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
-            ->get(route('products.index'))
+            ->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-A-PRODUCT');
 
@@ -440,7 +441,7 @@ class BranchIsolationTest extends TestCase
             ->assertSee('MAIN')
             ->assertDontSee('WAREHOUSE');
 
-        $this->get(route('products.index'))
+        $this->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-A-PRODUCT')
             ->assertDontSee('TEST-BRANCH-B-PRODUCT');
@@ -451,19 +452,52 @@ class BranchIsolationTest extends TestCase
 
     public function test_dashboard_item_count_follows_the_active_branch(): void
     {
+        $this->laundrySale($this->branch->id, 'LD-BRANCH-A', 14);
+        $this->laundrySale($this->secondaryBranch->id, 'LD-BRANCH-B', 27);
+
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->branch->id])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Active: 2', false);
+            ->assertSee('data-metric="received">14<', false)
+            ->assertDontSee('data-metric="received">27<', false);
 
         $this->actingAsAdmin()
             ->withSession(['current_branch_id' => $this->secondaryBranch->id])
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Active: 1', false)
-            ->assertDontSee('Active: 2', false)
-            ->assertDontSee('Active: 3', false);
+            ->assertSee('data-metric="received">27<', false)
+            ->assertDontSee('data-metric="received">14<', false);
+    }
+
+    private function laundrySale(int $branchId, string $number, float $quantity): void
+    {
+        $sale = Sale::query()->create([
+            'company_id' => $this->company->id,
+            'branch_id' => $branchId,
+            'customer_id' => $this->customer->id,
+            'user_id' => $this->admin->id,
+            'number' => $number,
+            'status' => Sale::STATUS_COMPLETED,
+            'payment_status' => Sale::PAYMENT_UNPAID,
+            'sale_date' => now(),
+            'subtotal' => 100,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'total' => 100,
+            'paid_amount' => 0,
+            'balance' => 100,
+        ]);
+
+        SaleItem::query()->create([
+            'company_id' => $this->company->id,
+            'sale_id' => $sale->id,
+            'product_id' => $this->product->id,
+            'name' => 'Bath towel wash',
+            'quantity' => $quantity,
+            'unit_price' => 10,
+            'line_total' => 100,
+        ]);
     }
 
     public function test_super_admin_branch_choice_stays_selected(): void
@@ -475,7 +509,7 @@ class BranchIsolationTest extends TestCase
             ->assertSee('WAREHOUSE')
             ->assertSessionHas('current_branch_id', $this->secondaryBranch->id);
 
-        $this->get(route('products.index'))
+        $this->get(route('stock.manager'))
             ->assertOk()
             ->assertSee('TEST-BRANCH-B-PRODUCT')
             ->assertDontSee('TEST-BRANCH-A-PRODUCT');
