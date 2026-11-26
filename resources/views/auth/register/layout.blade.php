@@ -12,7 +12,7 @@
 @endphp
 
 @section('login')
-<img src="{{ asset('img/login-bg.jpg') }}" alt="" class="login-bg-image" aria-hidden="true">
+<img src="{{ asset('img/login-bg.jpg') }}?v=2" alt="" class="login-bg-image" aria-hidden="true">
 
 <div class="login-shell">
     <div class="login-card {{ $wide ? 'login-card-wide' : '' }}">
