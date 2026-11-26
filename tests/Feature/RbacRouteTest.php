@@ -36,12 +36,10 @@ class RbacRouteTest extends TestCase
             ->assertOk();
     }
 
-    public function test_inventory_manager_cannot_access_hr_payroll_without_users_view(): void
+    public function test_human_resource_pages_are_not_available(): void
     {
-        $this->assertFalse($this->inventoryManager->fresh(['role.permissions'])->hasPermission('users.view'));
-
-        $this->actingAsInventoryManager()
-            ->get(route('hr.payroll.index'))
-            ->assertForbidden();
+        $this->actingAsAdmin()
+            ->get('/hr/payroll')
+            ->assertNotFound();
     }
 }

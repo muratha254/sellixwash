@@ -39,7 +39,6 @@
     $accountingOpen = strpos((string) $active, 'accounting') === 0;
     $documentsOpen = strpos((string) $active, 'documents') === 0;
     $manufacturingOpen = strpos((string) $active, 'manufacturing') === 0;
-    $hrOpen = strpos((string) $active, 'hr') === 0;
     $reportsOpen = strpos((string) $active, 'reports') === 0;
     $usersOpen = in_array($active, ['users.index', 'users.create', 'users.logs', 'roles.index'], true)
         || strpos((string) $active, 'users') === 0
@@ -101,7 +100,7 @@
             'label' => 'Delivery Boy',
             'icon' => 'fa-motorcycle',
             'url' => route('delivery-boys.index'),
-            'show' => $can('hr.view'),
+            'show' => $can('pos.view'),
         ],
         [
             'key' => 'laundry-pos.index',
@@ -256,110 +255,6 @@
                 ['key' => 'accounting.combined-gl', 'label' => 'Combined GL', 'icon' => 'fa-balance-scale', 'url' => route('accounting.combined-gl'), 'show' => $can('accounting.view')],
                 ['key' => 'accounting.customers', 'label' => 'Customers Balances', 'icon' => 'fa-balance-scale', 'url' => route('accounting.customers'), 'show' => $can('accounting.view')],
                 ['key' => 'accounting.suppliers', 'label' => 'Suppliers Balances', 'icon' => 'fa-balance-scale', 'url' => route('accounting.suppliers'), 'show' => $can('accounting.view')],
-            ],
-        ],
-        [
-            'key' => 'hr',
-            'label' => 'Human Resource',
-            'icon' => 'fa-globe',
-            'url' => '#',
-            'show' => $can('hr.view'),
-            'open' => $hrOpen,
-            'children' => [
-                ['key' => 'hr.dashboard', 'label' => 'Dashboard', 'icon' => 'fa-dashboard', 'url' => route('hr.dashboard'), 'show' => $can('hr.view')],
-                [
-                    'key' => 'hr.departments',
-                    'label' => 'Departments',
-                    'icon' => 'fa-list',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.departments') === 0,
-                    'children' => [
-                        ['key' => 'hr.departments.create', 'label' => 'Add Department', 'icon' => 'fa-plus-square', 'url' => route('hr.departments.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.departments.index', 'label' => 'Departments List', 'icon' => 'fa-list', 'url' => route('hr.departments.index'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.designations',
-                    'label' => 'Designation',
-                    'icon' => 'fa-list',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.designations') === 0,
-                    'children' => [
-                        ['key' => 'hr.designations.create', 'label' => 'Add Designation', 'icon' => 'fa-plus-square', 'url' => route('hr.designations.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.designations.index', 'label' => 'Designation List', 'icon' => 'fa-list', 'url' => route('hr.designations.index'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.employee-categories',
-                    'label' => 'Employee Category',
-                    'icon' => 'fa-list',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.employee-categories') === 0,
-                    'children' => [
-                        ['key' => 'hr.employee-categories.create', 'label' => 'Add Category', 'icon' => 'fa-plus-square', 'url' => route('hr.employee-categories.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.employee-categories.index', 'label' => 'Category List', 'icon' => 'fa-list', 'url' => route('hr.employee-categories.index'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.employees',
-                    'label' => 'Employees',
-                    'icon' => 'fa-users',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.employees') === 0,
-                    'children' => [
-                        ['key' => 'hr.employees.create', 'label' => 'Register Employee', 'icon' => 'fa-plus-square', 'url' => route('hr.employees.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.employees.index', 'label' => 'Employee List', 'icon' => 'fa-list', 'url' => route('hr.employees.index'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.employees.archived', 'label' => 'Archived Employee List', 'icon' => 'fa-history', 'url' => route('hr.employees.archived'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.advance-salary',
-                    'label' => 'Advance Salary',
-                    'icon' => 'fa-money',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.advance-salary') === 0,
-                    'children' => [
-                        ['key' => 'hr.advance-salary.create', 'label' => 'Advance Salary', 'icon' => 'fa-plus-square', 'url' => route('hr.advance-salary.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.advance-salary.index', 'label' => 'Advance Salary List', 'icon' => 'fa-list', 'url' => route('hr.advance-salary.index'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.allowances',
-                    'label' => 'Allowances & Deductions',
-                    'icon' => 'fa-list',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.allowances') === 0,
-                    'children' => [
-                        ['key' => 'hr.allowances.create', 'label' => 'Add New', 'icon' => 'fa-plus-square', 'url' => route('hr.allowances.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.allowances.index', 'label' => 'View List', 'icon' => 'fa-list', 'url' => route('hr.allowances.index'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.allowances.employee', 'label' => 'Employee Allow/Ded List', 'icon' => 'fa-list', 'url' => route('hr.allowances.employee'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                [
-                    'key' => 'hr.leave',
-                    'label' => 'Manage Leave',
-                    'icon' => 'fa-list',
-                    'url' => '#',
-                    'show' => $can('hr.view'),
-                    'open' => strpos((string) $active, 'hr.leave') === 0,
-                    'children' => [
-                        ['key' => 'hr.leave.holidays', 'label' => 'Holiday', 'icon' => 'fa-flag', 'url' => route('hr.leave.holidays'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.leave.types.create', 'label' => 'Add Leave Types', 'icon' => 'fa-plus-square', 'url' => route('hr.leave.types.create'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.leave.types', 'label' => 'Leave Types List', 'icon' => 'fa-list', 'url' => route('hr.leave.types'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.leave.assign', 'label' => 'Assign Leaves', 'icon' => 'fa-plus-square', 'url' => route('hr.leave.assign'), 'show' => $can('hr.view')],
-                        ['key' => 'hr.leave.manage', 'label' => 'Manage Leaves', 'icon' => 'fa-list', 'url' => route('hr.leave.manage'), 'show' => $can('hr.view')],
-                    ],
-                ],
-                ['key' => 'hr.payroll', 'label' => 'Payroll', 'icon' => 'fa-list', 'url' => route('hr.payroll.index'), 'show' => $can('hr.view')],
-                ['key' => 'hr.attendance', 'label' => 'Time Attendance', 'icon' => 'fa-clock-o', 'url' => route('hr.attendance.index'), 'show' => $can('hr.view')],
-                ['key' => 'hr.payments', 'label' => 'Payments', 'icon' => 'fa-list', 'url' => route('hr.payments.index'), 'show' => $can('hr.view')],
-                ['key' => 'hr.reports', 'label' => 'HR Reports', 'icon' => 'fa-file-text-o', 'url' => route('hr.reports.index'), 'show' => $can('hr.view')],
             ],
         ],
         [

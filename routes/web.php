@@ -33,18 +33,6 @@ use App\Http\Controllers\LaundryOrderController;
 use App\Http\Controllers\LaundryPickupController;
 use App\Http\Controllers\LaundryServiceController;
 use App\Http\Controllers\LaundryServiceReportController;
-use App\Http\Controllers\HrDashboardController;
-use App\Http\Controllers\HrDepartmentController;
-use App\Http\Controllers\HrDesignationController;
-use App\Http\Controllers\HrEmployeeCategoryController;
-use App\Http\Controllers\HrEmployeeController;
-use App\Http\Controllers\HrAdvanceSalaryController;
-use App\Http\Controllers\HrAllowanceDeductionController;
-use App\Http\Controllers\HrLeaveController;
-use App\Http\Controllers\HrAttendanceController;
-use App\Http\Controllers\HrPayrollController;
-use App\Http\Controllers\HrSalaryPaymentController;
-use App\Http\Controllers\HrReportController;
 use App\Http\Controllers\ManufacturingController;
 use App\Http\Controllers\SummaryReportController;
 use App\Http\Controllers\TaxReportController;
@@ -797,120 +785,15 @@ Route::middleware('auth')->group(function () {
         Route::delete('/manufacturing/production/{production}', [ManufacturingController::class, 'productionDestroy'])->name('manufacturing.production.destroy');
     });
 
-    Route::middleware('permission:hr.view')->group(function () {
+    Route::middleware('permission:pos.view')->group(function () {
         Route::get('/delivery-boys', [DeliveryBoyController::class, 'index'])->name('delivery-boys.index');
     });
-    Route::middleware('permission:hr.manage')->group(function () {
+    Route::middleware('permission:pos.operate')->group(function () {
         Route::post('/delivery-boys', [DeliveryBoyController::class, 'store'])->name('delivery-boys.store');
         Route::put('/delivery-boys/{deliveryBoy}', [DeliveryBoyController::class, 'update'])->name('delivery-boys.update');
         Route::delete('/delivery-boys/{deliveryBoy}', [DeliveryBoyController::class, 'destroy'])->name('delivery-boys.destroy');
     });
 
-    Route::middleware('permission:hr.view')->prefix('hr')->group(function () {
-        Route::get('/dashboard', [HrDashboardController::class, 'index'])->name('hr.dashboard');
-
-        Route::get('/departments', [HrDepartmentController::class, 'index'])->name('hr.departments.index');
-        Route::get('/departments/create', [HrDepartmentController::class, 'create'])->name('hr.departments.create');
-        Route::post('/departments', [HrDepartmentController::class, 'store'])->name('hr.departments.store');
-        Route::get('/departments/{department}/edit', [HrDepartmentController::class, 'edit'])->name('hr.departments.edit');
-        Route::put('/departments/{department}', [HrDepartmentController::class, 'update'])->name('hr.departments.update');
-        Route::delete('/departments/{department}', [HrDepartmentController::class, 'destroy'])->name('hr.departments.destroy');
-
-        Route::get('/designations', [HrDesignationController::class, 'index'])->name('hr.designations.index');
-        Route::get('/designations/create', [HrDesignationController::class, 'create'])->name('hr.designations.create');
-        Route::post('/designations', [HrDesignationController::class, 'store'])->name('hr.designations.store');
-        Route::get('/designations/{designation}/edit', [HrDesignationController::class, 'edit'])->name('hr.designations.edit');
-        Route::put('/designations/{designation}', [HrDesignationController::class, 'update'])->name('hr.designations.update');
-        Route::delete('/designations/{designation}', [HrDesignationController::class, 'destroy'])->name('hr.designations.destroy');
-
-        Route::get('/employee-categories', [HrEmployeeCategoryController::class, 'index'])->name('hr.employee-categories.index');
-        Route::get('/employee-categories/create', [HrEmployeeCategoryController::class, 'create'])->name('hr.employee-categories.create');
-        Route::post('/employee-categories', [HrEmployeeCategoryController::class, 'store'])->name('hr.employee-categories.store');
-        Route::get('/employee-categories/{category}/edit', [HrEmployeeCategoryController::class, 'edit'])->name('hr.employee-categories.edit');
-        Route::put('/employee-categories/{category}', [HrEmployeeCategoryController::class, 'update'])->name('hr.employee-categories.update');
-        Route::delete('/employee-categories/{category}', [HrEmployeeCategoryController::class, 'destroy'])->name('hr.employee-categories.destroy');
-
-        Route::get('/employees', [HrEmployeeController::class, 'index'])->name('hr.employees.index');
-        Route::get('/employees/archived', [HrEmployeeController::class, 'archived'])->name('hr.employees.archived');
-        Route::get('/employees/create', [HrEmployeeController::class, 'create'])->name('hr.employees.create');
-        Route::post('/employees', [HrEmployeeController::class, 'store'])->name('hr.employees.store');
-        Route::get('/employees/template', [HrEmployeeController::class, 'downloadTemplate'])->name('hr.employees.template');
-        Route::post('/employees/upload', [HrEmployeeController::class, 'bulkUpload'])->name('hr.employees.upload');
-        Route::post('/employees/{id}/restore', [HrEmployeeController::class, 'restore'])->name('hr.employees.restore');
-        Route::get('/employees/{employee}/edit', [HrEmployeeController::class, 'edit'])->name('hr.employees.edit');
-        Route::put('/employees/{employee}', [HrEmployeeController::class, 'update'])->name('hr.employees.update');
-        Route::delete('/employees/{employee}', [HrEmployeeController::class, 'destroy'])->name('hr.employees.destroy');
-
-        Route::get('/advance-salary', [HrAdvanceSalaryController::class, 'index'])->name('hr.advance-salary.index');
-        Route::get('/advance-salary/create', [HrAdvanceSalaryController::class, 'create'])->name('hr.advance-salary.create');
-        Route::post('/advance-salary', [HrAdvanceSalaryController::class, 'store'])->name('hr.advance-salary.store');
-        Route::get('/advance-salary/{advance}/edit', [HrAdvanceSalaryController::class, 'edit'])->name('hr.advance-salary.edit');
-        Route::put('/advance-salary/{advance}', [HrAdvanceSalaryController::class, 'update'])->name('hr.advance-salary.update');
-        Route::delete('/advance-salary/{advance}', [HrAdvanceSalaryController::class, 'destroy'])->name('hr.advance-salary.destroy');
-
-        Route::get('/allowances/employee', [HrAllowanceDeductionController::class, 'employeeChargesIndex'])->name('hr.allowances.employee');
-        Route::get('/allowances/employee/create', [HrAllowanceDeductionController::class, 'employeeChargesCreate'])->name('hr.allowances.employee.create');
-        Route::post('/allowances/employee', [HrAllowanceDeductionController::class, 'employeeChargesStore'])->name('hr.allowances.employee.store');
-        Route::get('/allowances/employee/{record}/edit', [HrAllowanceDeductionController::class, 'employeeChargesEdit'])->name('hr.allowances.employee.edit');
-        Route::put('/allowances/employee/{record}', [HrAllowanceDeductionController::class, 'employeeChargesUpdate'])->name('hr.allowances.employee.update');
-        Route::delete('/allowances/employee/{record}', [HrAllowanceDeductionController::class, 'employeeChargesDestroy'])->name('hr.allowances.employee.destroy');
-
-        Route::get('/allowances', [HrAllowanceDeductionController::class, 'chargesIndex'])->name('hr.allowances.index');
-        Route::get('/allowances/create', [HrAllowanceDeductionController::class, 'chargesCreate'])->name('hr.allowances.create');
-        Route::post('/allowances', [HrAllowanceDeductionController::class, 'chargesStore'])->name('hr.allowances.store');
-        Route::get('/allowances/{charge}/edit', [HrAllowanceDeductionController::class, 'chargesEdit'])->name('hr.allowances.edit');
-        Route::put('/allowances/{charge}', [HrAllowanceDeductionController::class, 'chargesUpdate'])->name('hr.allowances.update');
-        Route::delete('/allowances/{charge}', [HrAllowanceDeductionController::class, 'chargesDestroy'])->name('hr.allowances.destroy');
-
-        Route::get('/leave/holidays', [HrLeaveController::class, 'holidaysIndex'])->name('hr.leave.holidays');
-        Route::post('/leave/holidays', [HrLeaveController::class, 'holidaysStore'])->name('hr.leave.holidays.store');
-        Route::put('/leave/holidays/{holiday}', [HrLeaveController::class, 'holidaysUpdate'])->name('hr.leave.holidays.update');
-        Route::delete('/leave/holidays/{holiday}', [HrLeaveController::class, 'holidaysDestroy'])->name('hr.leave.holidays.destroy');
-
-        Route::get('/leave/types', [HrLeaveController::class, 'typesIndex'])->name('hr.leave.types');
-        Route::get('/leave/types/create', [HrLeaveController::class, 'typesCreate'])->name('hr.leave.types.create');
-        Route::post('/leave/types', [HrLeaveController::class, 'typesStore'])->name('hr.leave.types.store');
-        Route::get('/leave/types/{type}/edit', [HrLeaveController::class, 'typesEdit'])->name('hr.leave.types.edit');
-        Route::put('/leave/types/{type}', [HrLeaveController::class, 'typesUpdate'])->name('hr.leave.types.update');
-        Route::delete('/leave/types/{type}', [HrLeaveController::class, 'typesDestroy'])->name('hr.leave.types.destroy');
-
-        Route::get('/leave/assign', [HrLeaveController::class, 'assignmentsIndex'])->name('hr.leave.assign');
-        Route::post('/leave/assign', [HrLeaveController::class, 'assignmentsStore'])->name('hr.leave.assign.store');
-        Route::delete('/leave/assign/{assignment}', [HrLeaveController::class, 'assignmentsDestroy'])->name('hr.leave.assign.destroy');
-
-        Route::get('/leave/manage', [HrLeaveController::class, 'leavesIndex'])->name('hr.leave.manage');
-        Route::post('/leave/manage', [HrLeaveController::class, 'leavesStore'])->name('hr.leave.manage.store');
-        Route::put('/leave/manage/{leave}/status', [HrLeaveController::class, 'leavesUpdateStatus'])->name('hr.leave.manage.status');
-        Route::delete('/leave/manage/{leave}', [HrLeaveController::class, 'leavesDestroy'])->name('hr.leave.manage.destroy');
-
-        Route::get('/attendance', [HrAttendanceController::class, 'index'])->name('hr.attendance.index');
-        Route::get('/attendance/create', [HrAttendanceController::class, 'create'])->name('hr.attendance.create');
-        Route::post('/attendance', [HrAttendanceController::class, 'store'])->name('hr.attendance.store');
-        Route::get('/attendance/{attendance}/edit', [HrAttendanceController::class, 'edit'])->name('hr.attendance.edit');
-        Route::put('/attendance/{attendance}', [HrAttendanceController::class, 'update'])->name('hr.attendance.update');
-        Route::delete('/attendance/{attendance}', [HrAttendanceController::class, 'destroy'])->name('hr.attendance.destroy');
-
-        Route::get('/payroll/create', [HrPayrollController::class, 'create'])->name('hr.payroll.create');
-        Route::get('/payroll/payslip/{item}', [HrPayrollController::class, 'payslip'])->name('hr.payroll.payslip');
-        Route::get('/payroll', [HrPayrollController::class, 'index'])->name('hr.payroll.index');
-        Route::post('/payroll', [HrPayrollController::class, 'store'])->name('hr.payroll.store');
-        Route::post('/payroll/{payroll}/process', [HrPayrollController::class, 'process'])->name('hr.payroll.process');
-        Route::post('/payroll/{payroll}/approve', [HrPayrollController::class, 'approve'])->name('hr.payroll.approve');
-        Route::delete('/payroll/{payroll}', [HrPayrollController::class, 'destroy'])->name('hr.payroll.destroy');
-        Route::get('/payroll/{payroll}', [HrPayrollController::class, 'show'])->name('hr.payroll.show');
-
-        Route::get('/payments/create', [HrSalaryPaymentController::class, 'create'])->name('hr.payments.create');
-        Route::get('/payments', [HrSalaryPaymentController::class, 'index'])->name('hr.payments.index');
-        Route::post('/payments', [HrSalaryPaymentController::class, 'store'])->name('hr.payments.store');
-        Route::get('/payments/{payment}', [HrSalaryPaymentController::class, 'show'])->name('hr.payments.show');
-        Route::get('/reports', [HrReportController::class, 'index'])->name('hr.reports.index');
-        Route::get('/reports/employees', [HrReportController::class, 'employees'])->name('hr.reports.employees');
-        Route::get('/reports/attendance', [HrReportController::class, 'attendance'])->name('hr.reports.attendance');
-        Route::get('/reports/leave', [HrReportController::class, 'leave'])->name('hr.reports.leave');
-        Route::get('/reports/payroll', [HrReportController::class, 'payroll'])->name('hr.reports.payroll');
-        Route::get('/reports/payroll-summary', [HrReportController::class, 'payrollSummary'])->name('hr.reports.payroll-summary');
-        Route::get('/reports/payment-history', [HrReportController::class, 'paymentHistory'])->name('hr.reports.payment-history');
-    });
 
     Route::middleware('permission:reports.view')->group(function () {
         Route::get('/reports/services', [LaundryServiceReportController::class, 'index'])->name('reports.services');

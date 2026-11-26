@@ -25,7 +25,7 @@ class SidebarMenuTest extends TestCase
             ->assertSee('menu-label">Dashboard', false)
             ->assertSee('menu-label">Item Master', false)
             ->assertSee('menu-label">User Management', false)
-            ->assertSee('menu-label">Human Resource', false)
+            ->assertDontSee('menu-label">Human Resource', false)
             ->assertSee('menu-label">Reports Manager', false)
             ->assertSee('menu-label">Purchase', false)
             ->assertSee('Purchase List', false)
