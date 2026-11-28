@@ -30,7 +30,7 @@
     .od-change { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .od-change span { color: #6b7280; font-size: 13px; }
     .od-change form { margin: 0; }
-    .od-change button { border: 1px solid #dbe3ee; background: #f8fafc; color: #3c8dbc; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+    .od-change button { border: 1px solid #dbe3ee; background: #f8fafc; color: #1565C0; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
     .od-change button:disabled { color: #9ca3af; background: #f3f4f6; cursor: not-allowed; }
     .od-pay-note { margin: 8px 0 0; color: #dd4b39; font-size: 13px; }
     .od-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -56,7 +56,7 @@
     .od-wa a { background: #00a65a; }
     .od-wa a.disabled { background: #c8e6d4; pointer-events: none; }
     .od-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .od-actions a { margin: 0; background: #3c8dbc; }
+    .od-actions a { margin: 0; background: #1565C0; }
     .od-actions a.tag { background: #605ca8; grid-column: 1 / -1; }
     .od-error { color: #dd4b39; font-size: 12px; }
     @media (max-width: 980px) { .od-grid, .od-top { grid-template-columns: 1fr; display: block; } .od-meta { text-align: left; margin-top: 12px; } }

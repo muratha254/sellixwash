@@ -61,18 +61,18 @@
     .lp-meta { color: #777; font-size: 12px; margin-top: 4px; }
     .lp-remove { border: 0; background: transparent; color: #dd4b39; font-size: 18px; line-height: 40px; padding: 0 6px; }
     .lp-add { text-align: center; padding: 8px 0 4px; }
-    .lp-add button { border: 0; background: transparent; color: #3c8dbc; font-weight: 700; font-size: 15px; }
+    .lp-add button { border: 0; background: transparent; color: #1565C0; font-weight: 700; font-size: 15px; }
     .lp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; }
     .lp-actions { display: flex; gap: 10px; margin-top: 8px; }
     .lp-submit, .lp-reset { border-radius: 8px; min-width: 96px; height: 38px; font-weight: 700; padding: 0 16px; }
-    .lp-submit { border: 0; background: #3c8dbc; color: #fff; }
+    .lp-submit { border: 0; background: #1565C0; color: #fff; }
     .lp-submit:disabled { opacity: .5; }
     .lp-reset { border: 1px solid #d0d5dd; background: #fff; color: #333; }
     .lp-links { margin: -4px 0 14px; font-size: 12px; }
-    .lp-online { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #f3e2a8; border-left: 3px solid #c9a027; border-radius: 8px; background: #fffdf6; }
+    .lp-online { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #B2EBF2; border-left: 3px solid #00BCD4; border-radius: 8px; background: #E0F7FA; }
     .lp-online strong { display: block; margin-bottom: 4px; }
     .lp-online p { margin: 6px 0 0; color: #6b7280; }
-    .lp-links a { color: #3c8dbc; font-weight: 700; }
+    .lp-links a { color: #1565C0; font-weight: 700; }
     @media (max-width: 800px) {
         .lp-field, .lp-field.wide, .lp-pair { grid-template-columns: 1fr; gap: 6px; }
         .lp-phone { grid-column: 1; }

@@ -16,7 +16,7 @@
     z-index: 9999;
     background: #1c252b;
     color: #fff;
-    border: 1px solid #c9a027;
+    border: 1px solid #1565C0;
     border-radius: 8px;
     padding: 12px 36px 12px 14px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -26,7 +26,7 @@
 
 .sx-pwa-ios-hint strong {
     display: block;
-    color: #c9a027;
+    color: #00BCD4;
     margin-bottom: 2px;
 }
 
@@ -55,7 +55,7 @@
     flex-wrap: wrap;
     background: #1c252b;
     color: #fff;
-    border: 1px solid #c9a027;
+    border: 1px solid #1565C0;
     border-radius: 8px;
     padding: 12px 14px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -63,7 +63,7 @@
 
 .sx-pwa-update-copy strong {
     display: block;
-    color: #c9a027;
+    color: #00BCD4;
     font-size: 14px;
     margin-bottom: 2px;
 }
@@ -89,9 +89,9 @@
 }
 
 .sx-pwa-update-btn {
-    background: #c9a027;
+    background: #1565C0;
     border: 0;
-    color: #1c252b;
+    color: #fff;
 }
 
 .sx-pwa-update-later {
@@ -135,7 +135,7 @@
     padding: 8px 14px;
     background: #1c252b;
     color: #fff;
-    border-bottom: 2px solid #c9a027;
+    border-bottom: 2px solid #1565C0;
     font-size: 13px;
     line-height: 1.35;
 }
@@ -158,7 +158,7 @@
 }
 
 .sx-net button {
-    background: #c9a027;
+    background: #1565C0;
     color: #1c252b;
     border: 0;
     border-radius: 4px;
@@ -177,7 +177,7 @@
     overflow: auto;
     background: #fff;
     color: #1c252b;
-    border: 1px solid #c9a027;
+    border: 1px solid #1565C0;
     border-radius: 8px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     padding: 12px;

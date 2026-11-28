@@ -38,7 +38,7 @@ class PwaController extends Controller
             'display' => 'standalone',
             'orientation' => 'portrait',
             'background_color' => '#1c252b',
-            'theme_color' => '#c9a027',
+            'theme_color' => '#1565C0',
             'lang' => 'en',
             'icons' => [
                 [

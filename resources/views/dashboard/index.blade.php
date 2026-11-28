@@ -11,15 +11,15 @@
     .ld-branch select { height: 34px; border: 1px solid #d2d6de; border-radius: 3px; padding: 0 8px; }
     .ld-pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
     .ld-pipe { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #d2d6de; border-radius: 3px; padding: 14px; color: inherit; text-decoration: none; min-height: 86px; }
-    .ld-pipe:hover, .ld-pipe:focus { text-decoration: none; color: inherit; border-color: #c9a027; }
+    .ld-pipe:hover, .ld-pipe:focus { text-decoration: none; color: inherit; border-color: #1565C0; }
     .ld-pipe i { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex: none; }
     .ld-pipe strong { display: block; font-size: 26px; line-height: 1; }
     .ld-pipe b { display: block; margin-top: 4px; font-size: 13px; }
     .ld-pipe span { display: block; color: #777; font-size: 12px; }
-    .ld-gold { background: #f8f1dc; color: #c9a027; }
+    .ld-gold { background: #E3F2FD; color: #1565C0; }
     .ld-purple { background: #efeaf8; color: #605ca8; }
-    .ld-blue { background: #e8f3fa; color: #3c8dbc; }
-    .ld-aqua { background: #e5f7fc; color: #00c0ef; }
+    .ld-blue { background: #E8EAF6; color: #0D47A1; }
+    .ld-aqua { background: #E0F7FA; color: #00BCD4; }
     .ld-green { background: #e8f6ee; color: #00a65a; }
     .ld-card { background: #fff; border: 1px solid #d2d6de; border-radius: 3px; padding: 16px; margin-bottom: 14px; }
     .ld-card h2 { margin: 0; font-size: 16px; font-weight: 700; }
@@ -45,7 +45,7 @@
     .ld-cash div { border-radius: 3px; padding: 14px; background: #f7f7f7; }
     .ld-cash .cash { background: #e8f6ee; }
     .ld-cash .bank { background: #e8f3fa; }
-    .ld-cash .total { background: #f8f1dc; }
+    .ld-cash .total { background: #E0F7FA; }
     .ld-cash span { display: block; color: #777; font-size: 12px; letter-spacing: .04em; }
     .ld-cash strong { font-size: 22px; }
     .ld-neg { color: #dd4b39; }
@@ -87,10 +87,10 @@
     $deliveredPct = ((float) ($salesSplit['delivered'] ?? 0) / $splitTotal) * 100;
     $pipelineTotal = max(1, array_sum($pipeline ?? []));
     $slices = [
-        ['key' => 'pending', 'label' => 'Pending', 'color' => '#c9a027'],
+        ['key' => 'pending', 'label' => 'Pending', 'color' => '#1565C0'],
         ['key' => 'factory', 'label' => 'Washing / drying', 'color' => '#605ca8'],
-        ['key' => 'ironing', 'label' => 'Ironing / folding', 'color' => '#3c8dbc'],
-        ['key' => 'ready', 'label' => 'Ready', 'color' => '#00c0ef'],
+        ['key' => 'ironing', 'label' => 'Ironing / folding', 'color' => '#0D47A1'],
+        ['key' => 'ready', 'label' => 'Ready', 'color' => '#00BCD4'],
         ['key' => 'delivered_unpaid', 'label' => 'Collected unpaid', 'color' => '#00a65a'],
     ];
 @endphp
@@ -159,13 +159,13 @@
         <div class="ld-card-head">
             <h2><i class="fa fa-line-chart ld-blue"></i> Sales <span data-metric="transactions">{{ (int) $totalTrans }}</span></h2>
             <div class="ld-legend">
-                <span><i style="background:#3c8dbc"></i>Sales</span>
+                <span><i style="background:#1565C0"></i>Sales</span>
                 <span><i style="background:#f39c12"></i>Expenses + purchases</span>
             </div>
         </div>
         <svg class="ld-chart" viewBox="0 0 {{ $chartW }} {{ $chartH }}" role="img" aria-label="Sales and costs for the last 14 days">
             <line x1="{{ $padL }}" y1="{{ $chartH - $padB }}" x2="{{ $chartW - 8 }}" y2="{{ $chartH - $padB }}" stroke="#d2d6de"/>
-            <polyline fill="none" stroke="#3c8dbc" stroke-width="2" points="{{ implode(' ', $salesPoints) }}"/>
+            <polyline fill="none" stroke="#1565C0" stroke-width="2" points="{{ implode(' ', $salesPoints) }}"/>
             <polyline fill="none" stroke="#f39c12" stroke-width="2" points="{{ implode(' ', $costPoints) }}"/>
             @foreach($graph as $index => $point)
                 @if($index % 2 === 0)

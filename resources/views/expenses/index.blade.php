@@ -212,7 +212,7 @@
         <style>
             .ex-pop { position: fixed; top: 0; right: 0; bottom: 0; left: 230px; z-index: 10050; background: rgba(17, 24, 39, .45); display: flex; align-items: center; justify-content: center; padding: 24px 16px; overflow: auto; }
             .ex-pop[hidden] { display: none !important; }
-            .ex-dialog { width: min(980px, 100%); margin: auto; flex: none; background: #fff; border-radius: 8px; border-top: 3px solid #3c8dbc; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
+            .ex-dialog { width: min(980px, 100%); margin: auto; flex: none; background: #fff; border-radius: 8px; border-top: 3px solid #1565C0; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
             body:has(.fleet-sidebar.collapsed) .ex-pop,
             body:has(.fleet-main.expanded) .ex-pop { left: 0; }
             @media (max-width: 768px) { .ex-pop { left: 0; } }
@@ -227,7 +227,7 @@
             .ex-supplier-add { width: 34px; height: 34px; padding: 0; flex: none; }
             .ex-paid[hidden] { display: none !important; }
             .ex-supplier-pop { z-index: 10100; }
-            .ex-supplier-card { width: min(460px, 100%); background: #fff; border-radius: 8px; border-top: 3px solid #3c8dbc; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
+            .ex-supplier-card { width: min(460px, 100%); background: #fff; border-radius: 8px; border-top: 3px solid #1565C0; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
             .ex-supplier-card h3 { margin: 0; font-size: 18px; }
             .ex-supplier-card label { display: block; margin: 8px 0 4px; color: #666; font-size: 12px; font-weight: 700; }
             .ex-supplier-card .form-control { width: 100%; }

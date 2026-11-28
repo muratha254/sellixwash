@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,600,700,300italic,400italic,600italic" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=13">
-    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=72">
+    <link rel="stylesheet" href="{{ asset('css/fleet-theme.css') }}?v=14">
+    <link rel="stylesheet" href="{{ asset('css/sellix-app.css') }}?v=73">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" media="print" onload="this.media='all'">
     @if (! empty($fleetSetting))
     <style>
         :root {
-            --fleet-accent: {{ $fleetSetting->admin_primary_color ?? '#3c8dbc' }};
+            --fleet-accent: {{ $fleetSetting->admin_primary_color ?? '#1565C0' }};
             --fleet-sidebar: {{ $fleetSetting->sidebar_gradient_start ?? '#1a2332' }};
             --fleet-sidebar-hover: {{ $fleetSetting->sidebar_gradient_end ?? '#243044' }};
             --fleet-sidebar-active: {{ $fleetSetting->admin_secondary_color ?? '#2d3f56' }};

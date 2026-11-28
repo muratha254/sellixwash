@@ -5,7 +5,7 @@
 @push('css')
 @include('accounting.partials.datatable-css')
 <style>
-    #audit-table td.sx-audit-action a { color: #3c8dbc; font-weight: 600; }
+    #audit-table td.sx-audit-action a { color: #1565C0; font-weight: 600; }
     #audit-table td.sx-audit-computer { max-width: 320px; white-space: normal; word-break: break-all; font-size: 12px; }
 </style>
 @endpush

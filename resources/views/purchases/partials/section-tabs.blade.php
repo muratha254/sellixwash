@@ -13,5 +13,5 @@
 <style>
     .pu-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
     .pu-tabs a { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 14px; color: #4b5563; font-weight: 700; }
-    .pu-tabs a.active { background: #3c8dbc; border-color: #3c8dbc; color: #fff; }
+    .pu-tabs a.active { background: #1565C0; border-color: #1565C0; color: #fff; }
 </style>

@@ -23,7 +23,7 @@
     .oo-list { padding: 4px 18px 8px; }
     .oo-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 2px; border-bottom: 1px solid #eef0f3; }
     .oo-row:last-child { border-bottom: 0; }
-    .oo-name { margin: 0; font-size: 15px; font-weight: 700; color: #3c8dbc; text-transform: uppercase; }
+    .oo-name { margin: 0; font-size: 15px; font-weight: 700; color: #1565C0; text-transform: uppercase; }
     .oo-meta { margin: 3px 0 0; color: #6b7280; font-size: 13px; line-height: 1.45; }
     .oo-pill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
     .oo-pill.waiting { background: #fff4e5; color: #b7791f; }

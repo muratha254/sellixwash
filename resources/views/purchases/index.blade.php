@@ -21,7 +21,7 @@
 
 <style>
     .pl-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .pl-card { background: #fff; border: 1px solid #eceff3; border-top: 3px solid #3c8dbc; border-radius: 8px; padding: 12px 14px; }
+    .pl-card { background: #fff; border: 1px solid #eceff3; border-top: 3px solid #1565C0; border-radius: 8px; padding: 12px 14px; }
     .pl-card.amount { border-top-color: #00a65a; }
     .pl-card.pending { border-top-color: #f39c12; }
     .pl-card.suppliers { border-top-color: #605ca8; }
@@ -30,7 +30,7 @@
     .pl-pop { position: fixed; inset: 0; z-index: 3000; background: rgba(17, 24, 39, .45); display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px; overflow: auto; }
     .pl-pop[hidden] { display: none !important; }
     .pl-supplier-pop { z-index: 3200; }
-    .pl-create-supplier { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: transparent; color: #3c8dbc; font-weight: 700; }
+    .pl-create-supplier { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: transparent; color: #1565C0; font-weight: 700; }
     .pl-supplier-card { width: min(460px, 100%); background: #fff; border-radius: 10px; padding: 16px 18px 18px; }
     .pl-supplier-card h3 { margin: 0; }
     .pl-supplier-card label { display: block; margin: 8px 0 4px; color: #6b7280; font-size: 12px; }
@@ -858,7 +858,7 @@
 
     function printTable(data, title) {
         var html = '<html><head><title>' + title + '</title>';
-        html += '<style>body{font-family:sans-serif;font-size:13px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#c9a027;color:#fff}</style></head><body>';
+        html += '<style>body{font-family:sans-serif;font-size:13px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#1565C0;color:#fff}</style></head><body>';
         html += '<h3>' + title + '</h3><table><thead><tr>';
         data.headers.forEach(function (h) { html += '<th>' + h + '</th>'; });
         html += '</tr></thead><tbody>';

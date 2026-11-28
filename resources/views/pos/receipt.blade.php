@@ -64,7 +64,7 @@
         .paybill { margin-top: 8px; }
         .no-print { text-align: center; margin: 12px 0; }
         .no-print button {
-            background: #c9a027;
+            background: #1565C0;
             color: #fff;
             border: 0;
             padding: 8px 16px;

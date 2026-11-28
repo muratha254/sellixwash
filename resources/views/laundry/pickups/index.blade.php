@@ -27,7 +27,7 @@
     .pk-list { padding: 4px 18px 8px; }
     .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 2px; border-bottom: 1px solid #eef0f3; }
     .pk-row:last-child { border-bottom: 0; }
-    .pk-name { margin: 0; font-size: 15px; font-weight: 700; color: #3c8dbc; letter-spacing: .2px; text-transform: uppercase; }
+    .pk-name { margin: 0; font-size: 15px; font-weight: 700; color: #1565C0; letter-spacing: .2px; text-transform: uppercase; }
     .pk-meta { margin: 3px 0 0; color: #6b7280; font-size: 13px; line-height: 1.45; }
     .pk-pill { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; text-transform: capitalize; }
     .pk-pill.pending { background: #fff4e5; color: #b7791f; }
@@ -40,7 +40,7 @@
     .pk-empty { margin: 0; padding: 28px 18px 32px; color: #6b7280; text-align: center; }
     .pk-pop { position: fixed; top: 0; right: 0; bottom: 0; left: 230px; z-index: 10050; background: rgba(17, 24, 39, .45); display: flex; align-items: center; justify-content: center; padding: 24px 16px; overflow: auto; }
     .pk-pop[hidden] { display: none !important; }
-    .pk-dialog { width: min(520px, 100%); margin: auto; background: #fff; border-radius: 8px; border-top: 3px solid #3c8dbc; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
+    .pk-dialog { width: min(520px, 100%); margin: auto; background: #fff; border-radius: 8px; border-top: 3px solid #1565C0; box-shadow: 0 16px 40px rgba(0, 0, 0, .28); padding: 16px 18px 18px; }
     .pk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
     .pk-head h3 { margin: 0; font-size: 18px; }
     .pk-dialog label { display: block; margin: 8px 0 4px; color: #666; font-size: 12px; font-weight: 700; }

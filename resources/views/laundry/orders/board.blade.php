@@ -11,7 +11,7 @@
     .os-date { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: #6b7280; font-size: 12px; font-weight: 600; }
     .os-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
     .os-col { background: #fff; border: 1px solid #eceff3; border-radius: 10px; min-height: 62vh; display: flex; flex-direction: column; }
-    .os-col.os-over { outline: 2px solid #3c8dbc; outline-offset: -2px; }
+    .os-col.os-over { outline: 2px solid #1565C0; outline-offset: -2px; }
     .os-list { flex: 1; min-height: 80px; }
     .os-card[draggable="true"] { cursor: grab; }
     .os-card.os-dragging { opacity: .45; }
@@ -20,7 +20,7 @@
     .os-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #f3f4f6; color: #6b7280; font-size: 12px; line-height: 22px; text-align: center; }
     .os-empty { color: #9ca3af; font-size: 13px; text-align: center; padding: 28px 10px; }
     .os-card { margin: 0 10px 10px; border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff; }
-    .os-card a { color: #3c8dbc; font-weight: 600; }
+    .os-card a { color: #1565C0; font-weight: 600; }
     .os-view { display: inline-block; margin-top: 8px; border: 1px solid #dbe3ee; border-radius: 6px; padding: 3px 8px; font-size: 12px; }
     .os-card p { margin: 4px 0 0; color: #6b7280; font-size: 12px; }
     .os-card select { width: 100%; margin-top: 8px; height: 30px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 12px; }

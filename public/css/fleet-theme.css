@@ -2,7 +2,7 @@
     --fleet-sidebar: #1a2332;
     --fleet-sidebar-hover: #243044;
     --fleet-sidebar-active: #2d3f56;
-    --fleet-accent: #3c8dbc;
+    --fleet-accent: #1565C0;
     --fleet-header: #ffffff;
     --fleet-bg: #f4f6f9;
     --fleet-text: #333;
@@ -108,17 +108,17 @@ body.fleet-app {
 .laundry-sidebar .fleet-menu > li.open > a {
     background: #243038;
     color: #fff;
-    border-left-color: #c9a027;
+    border-left-color: #1565C0;
 }
 
 .laundry-sidebar .fleet-menu > li.active > a {
     background: #151c21;
     color: #fff;
-    border-left-color: #c9a027;
+    border-left-color: #1565C0;
 }
 
 .laundry-sidebar .fleet-menu > li.active > a .fa {
-    color: #c9a027;
+    color: #00BCD4;
 }
 
 .laundry-sidebar .fleet-submenu {
@@ -133,7 +133,7 @@ body.fleet-app {
 .laundry-sidebar .fleet-submenu a:hover {
     background: rgba(255, 255, 255, .06);
     color: #fff;
-    border-left-color: #c9a027;
+    border-left-color: #1565C0;
 }
 
 .fleet-menu {
@@ -162,7 +162,7 @@ body.fleet-app {
     height: 18px;
     padding: 0 5px;
     border-radius: 9px;
-    background: #c9a027;
+    background: #00BCD4;
     color: #fff;
     font-size: 11px;
     font-weight: 700;
