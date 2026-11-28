@@ -4,25 +4,58 @@
 
 @section('content')
 @if(!$customer)
-    <div class="pt-login">
-        <p class="pt-hello">Welcome</p>
-        <h1 class="pt-name">{{ $companyName }}</h1>
-        @if(session('error'))
-            <div class="pt-error">{{ session('error') }}</div>
-        @endif
-        <div class="pt-card">
-            <h2>Customer sign in</h2>
-            <p class="pt-meta">Use the mobile number and 4-digit PIN from the laundry.</p>
-            <form method="post" action="{{ route('portal.login') }}">
-                @csrf
-                <label for="phone">Mobile number</label>
-                <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value="{{ old('phone') }}" required>
-                <label for="pin">PIN</label>
-                <input id="pin" name="pin" inputmode="numeric" autocomplete="current-password" maxlength="4" required>
-                <button class="pt-go" type="submit">Open my laundry</button>
-            </form>
-            <button type="button" class="pt-install" data-pwa-install hidden>Install App</button>
-            <p class="pt-meta">Scan the shop QR code, sign in, then tap Install App. On iPhone use Share, then Add to Home Screen.</p>
+    <div class="pt-gate">
+        <div class="pt-login">
+            <div class="pt-card">
+                <h1 class="pt-name">{{ $companyName }}</h1>
+                @if(session('error'))
+                    <div class="pt-error">{{ session('error') }}</div>
+                @endif
+                @if(!empty($portalShared))
+                    <h2>Customer sign in</h2>
+                    <p class="pt-meta">Scan the QR code from your laundry. This page is not tied to one shop.</p>
+                    <form method="post" action="{{ $portal['login'] ?? route('portal.login') }}">
+                        @csrf
+                        <label for="phone">Mobile number</label>
+                        <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value="{{ old('phone') }}" required>
+                        <label for="pin">PIN</label>
+                        <input id="pin" name="pin" inputmode="numeric" autocomplete="current-password" maxlength="4" required>
+                        <button class="pt-go" type="submit">Open my laundry</button>
+                    </form>
+                @elseif(!empty($showRegister))
+                    <h2>Create account</h2>
+                    <p class="pt-meta">Set your name, mobile number, and a 4-digit PIN for {{ $companyName }}.</p>
+                    <form method="post" action="{{ $portal['register'] }}">
+                        @csrf
+                        <input type="hidden" name="form" value="register">
+                        <label for="name">Your name</label>
+                        <input id="name" name="name" autocomplete="name" value="{{ old('name') }}" required>
+                        <label for="phone">Mobile number</label>
+                        <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value="{{ old('phone') }}" required>
+                        <label for="pin">PIN</label>
+                        <input id="pin" name="pin" inputmode="numeric" autocomplete="new-password" maxlength="4" required>
+                        <label for="pin_confirmation">Confirm PIN</label>
+                        <input id="pin_confirmation" name="pin_confirmation" inputmode="numeric" autocomplete="new-password" maxlength="4" required>
+                        <button class="pt-go" type="submit">Create account</button>
+                    </form>
+                    <p class="pt-switch"><a href="{{ $portal['home'] }}">Already have an account? Sign in</a></p>
+                    <h2 class="pt-sr">Customer sign in</h2>
+                @else
+                    <h2>Customer sign in</h2>
+                    <p class="pt-meta">Use the mobile number and 4-digit PIN for {{ $companyName }}.</p>
+                    <form method="post" action="{{ $portal['login'] ?? route('portal.login') }}">
+                        @csrf
+                        <label for="phone">Mobile number</label>
+                        <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value="{{ old('phone') }}" required>
+                        <label for="pin">PIN</label>
+                        <input id="pin" name="pin" inputmode="numeric" autocomplete="current-password" maxlength="4" required>
+                        <button class="pt-go" type="submit">Open my laundry</button>
+                    </form>
+                    <p class="pt-switch"><a href="{{ $portal['home'] }}?account=new">New here? Create account</a></p>
+                @endif
+                <button type="button" class="pt-install" data-pwa-install hidden>Install App</button>
+                <p class="pt-meta">Sign in, then tap Install App. On iPhone use Share, then Add to Home Screen.</p>
+            </div>
         </div>
     </div>
 @else
@@ -47,7 +80,7 @@
                 <li><button type="button" data-go="orders"><i class="fa fa-list"></i><span class="menu-label">Orders</span></button></li>
                 <li><button type="button" data-go="account"><i class="fa fa-user"></i><span class="menu-label">Account</span></button></li>
                 <li>
-                    <form method="post" action="{{ route('portal.logout') }}">
+                    <form method="post" action="{{ $portal['logout'] ?? route('portal.logout') }}">
                         @csrf
                         <button type="submit"><i class="fa fa-sign-out"></i><span class="menu-label">Sign out</span></button>
                     </form>
@@ -165,7 +198,7 @@
         <section class="pt-screen" data-screen="book" hidden>
             <h1 class="pt-name">Book a service</h1>
             <p class="pt-meta">Tell us what you need and pin where we should collect or deliver.</p>
-            <form method="post" action="{{ route('portal.book') }}" class="pt-card" id="pt-book">
+            <form method="post" action="{{ $portal['book'] ?? route('portal.book') }}" class="pt-card" id="pt-book">
                 @csrf
                 <label>Service</label>
                 <div class="pt-choice pt-services">
@@ -203,7 +236,7 @@
             <p class="pt-meta">{{ $customer->mobile ?: $customer->phone }}</p>
             <button type="button" class="pt-install" data-pwa-install hidden>Install App</button>
             <p class="pt-meta">Install App keeps this on your phone. On iPhone use Share, then Add to Home Screen.</p>
-            <form method="post" action="{{ route('portal.logout') }}">
+            <form method="post" action="{{ $portal['logout'] ?? route('portal.logout') }}">
                 @csrf
                 <button type="submit" class="pt-out">Sign out</button>
             </form>
@@ -290,7 +323,7 @@
             });
         }
         var alerts = document.getElementById('pt-alerts');
-        var alertUrl = @json(route('portal.alerts'));
+        var alertUrl = @json($portal['alerts'] ?? route('portal.alerts'));
         function poll() {
             if (!window.Notification || Notification.permission !== 'granted') return;
             fetch(alertUrl, { headers: { 'Accept': 'application/json' } })

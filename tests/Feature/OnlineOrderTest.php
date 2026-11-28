@@ -35,7 +35,7 @@ class OnlineOrderTest extends TestCase
         ]);
 
         $this->post(route('portal.login'), ['phone' => '0799000111', 'pin' => '2468'])
-            ->assertRedirect(route('portal.home'));
+            ->assertRedirect(route('portal.company', ['company' => $this->company->slug]));
 
         $this->post(route('portal.book'), [
             'service_name' => 'Duvet Cleaning',
@@ -44,7 +44,7 @@ class OnlineOrderTest extends TestCase
             'address' => 'Kilimani, Nairobi',
             'latitude' => -1.2921,
             'longitude' => 36.8219,
-        ])->assertRedirect(route('portal.home'));
+        ])->assertRedirect(route('portal.company', ['company' => $this->company->slug]));
 
         $pickup = LaundryPickup::query()->where('customer_id', $customer->id)->first();
         $this->assertNotNull($pickup);

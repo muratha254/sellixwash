@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\CustomerNotification;
 use App\Models\LaundryPickup;
 use App\Models\Sale;
@@ -20,8 +21,16 @@ class CustomerPortalController extends Controller
         'Shoe Cleaning',
     ];
 
-    public function home(CustomerPortalService $portal)
+    public function home(Request $request, CustomerPortalService $portal)
     {
+        $slug = $request->route('company');
+        $company = $portal->resolveCompany(is_string($slug) ? $slug : null);
+        if (is_string($slug) && $slug !== '' && ! $company) {
+            abort(404);
+        }
+        if ($company) {
+            $portal->rememberCompany($company);
+        }
         $customer = $portal->customer();
         $orders = collect();
         $notices = collect();
@@ -66,6 +75,8 @@ class CustomerPortalController extends Controller
                 ->get();
         }
 
+        $named = $company ?: ($customer ? $customer->company : null);
+
         return view('portal.home', [
             'customer' => $customer,
             'orders' => $orders,
@@ -73,16 +84,25 @@ class CustomerPortalController extends Controller
             'pickups' => $pickups,
             'bookServices' => self::BOOK_SERVICES,
             'unread' => $unread,
-            'companyName' => $customer ? (optional($customer->company)->name ?: fleet_system_name()) : fleet_system_name(),
-            'currencySymbol' => $customer ? (optional($customer->company)->currency_symbol ?: 'KSh') : 'KSh',
+            'company' => $named,
+            'companyName' => $named && $named->name ? $named->name : 'Your laundry',
+            'currencySymbol' => $named ? ($named->currency_symbol ?: 'KSh') : 'KSh',
+            'portal' => $this->portalUrls($named),
+            'portalShared' => $named === null,
+            'showRegister' => $request->query('account') === 'new' || old('form') === 'register',
         ]);
     }
 
     public function book(Request $request, CustomerPortalService $portal)
     {
+        $slug = $request->route('company');
+        $company = $portal->resolveCompany(is_string($slug) ? $slug : null);
+        if ($company) {
+            $portal->rememberCompany($company);
+        }
         $customer = $portal->customer();
         if (! $customer) {
-            return redirect()->route('portal.home');
+            return redirect()->to($this->portalUrls($company)['home']);
         }
 
         $data = $request->validate([
@@ -114,7 +134,7 @@ class CustomerPortalController extends Controller
 
         $label = $data['kind'] === LaundryPickup::KIND_DELIVERY ? 'Delivery' : 'Pickup';
 
-        return redirect()->route('portal.home')->with('success', $label . ' requested for ' . $serviceName . '. The laundry can see your pinned location.');
+        return redirect()->to($this->portalUrls($customer->company)['home'])->with('success', $label . ' requested for ' . $serviceName . '. The laundry can see your pinned location.');
     }
 
     public function login(Request $request, CustomerPortalService $portal)
@@ -124,21 +144,61 @@ class CustomerPortalController extends Controller
             'pin' => 'required|digits:4',
         ]);
 
-        $customer = $portal->attempt($data['phone'], $data['pin']);
+        $slug = $request->route('company');
+        $company = $portal->resolveCompany(is_string($slug) ? $slug : null);
+        if (is_string($slug) && $slug !== '' && ! $company) {
+            abort(404);
+        }
+        $customer = $portal->attempt($data['phone'], $data['pin'], $company ? $company->id : null);
         if (! $customer) {
-            return back()->withInput($request->only('phone'))->with('error', 'That phone number or PIN is not correct.');
+            $message = ! $company && $portal->phoneIsShared($data['phone'])
+                ? 'This number is used at more than one laundry. Scan the QR code from your laundry.'
+                : 'That phone number or PIN is not correct.';
+
+            return back()->withInput($request->only('phone'))->with('error', $message);
         }
 
+        $portal->rememberCompany($customer->company);
         $request->session()->put('portal_customer_id', $customer->id);
 
-        return redirect()->route('portal.home');
+        return redirect()->to($this->portalUrls($customer->company)['home']);
     }
 
-    public function logout(Request $request)
+    public function register(Request $request, CustomerPortalService $portal)
     {
+        $slug = $request->route('company');
+        $company = $portal->resolveCompany(is_string($slug) ? $slug : null);
+        if (is_string($slug) && $slug !== '' && ! $company) {
+            abort(404);
+        }
+        if (! $company) {
+            return back()->with('error', 'Scan the QR code from your laundry before creating an account.');
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string|max:120',
+            'phone' => 'required|string|max:32',
+            'pin' => 'required|digits:4|confirmed',
+        ]);
+
+        $existing = $portal->findByPhone($company->id, $data['phone']);
+        if ($existing && $existing->portal_pin) {
+            return back()->withInput($request->only('name', 'phone') + ['form' => 'register'])->with('error', 'This number already has an account. Sign in instead.');
+        }
+
+        $customer = $portal->openAccount($company, $data['name'], $data['phone'], $data['pin']);
+        $portal->rememberCompany($company);
+        $request->session()->put('portal_customer_id', $customer->id);
+
+        return redirect()->to($this->portalUrls($company)['home']);
+    }
+
+    public function logout(Request $request, CustomerPortalService $portal)
+    {
+        $company = $portal->resolveCompany(is_string($request->route('company')) ? $request->route('company') : null);
         $request->session()->forget('portal_customer_id');
 
-        return redirect()->route('portal.home');
+        return redirect()->to($this->portalUrls($company)['home']);
     }
 
     public function alerts(CustomerPortalService $portal)
@@ -176,14 +236,42 @@ class CustomerPortalController extends Controller
     public function qr()
     {
         $this->authorizePermission('customers.view');
-        $url = route('portal.home');
+        $company = auth()->user()->company;
+        abort_unless($company && $company->slug, 404);
+        $url = route('portal.company', ['company' => $company->slug]);
         $svg = (new DNS2D())->getBarcodeSVG($url, 'QRCODE', 6, 6, 'black');
 
         return view('portal.qr', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'customers.portal',
             'url' => $url,
             'qr' => $svg,
+            'companyName' => $company->name,
         ]));
+    }
+
+    private function portalUrls(?Company $company): array
+    {
+        if ($company && $company->slug) {
+            return [
+                'home' => route('portal.company', ['company' => $company->slug]),
+                'login' => route('portal.company.login', ['company' => $company->slug]),
+                'register' => route('portal.company.register', ['company' => $company->slug]),
+                'book' => route('portal.company.book', ['company' => $company->slug]),
+                'logout' => route('portal.company.logout', ['company' => $company->slug]),
+                'alerts' => route('portal.company.alerts', ['company' => $company->slug]),
+                'manifest' => route('pwa.portal-company-manifest', ['company' => $company->slug]),
+            ];
+        }
+
+        return [
+            'home' => route('portal.home'),
+            'login' => route('portal.login'),
+            'register' => route('portal.register'),
+            'book' => route('portal.book'),
+            'logout' => route('portal.logout'),
+            'alerts' => route('portal.alerts'),
+            'manifest' => route('pwa.portal-manifest'),
+        ];
     }
 
     public static function steps(): array

@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="{{ fleet_system_short_name() }}">
     <title>@yield('title', 'My laundry')</title>
-    <link rel="manifest" href="{{ route('pwa.portal-manifest') }}">
+    <link rel="manifest" href="{{ $portal['manifest'] ?? route('pwa.portal-manifest') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon.png') }}?v=2">
     <link rel="apple-touch-icon" href="{{ asset('img/pwa/apple-touch-icon.png') }}?v=2">
     <link rel="stylesheet" href="{{ asset('AdminLTE-2/bower_components/font-awesome/css/font-awesome.min.css') }}">
@@ -85,7 +85,14 @@
             .pt-tile { border-radius: 18px; }
         }
         .pt-meta, .pt-item { margin: 4px 0; color: #64748b; font-size: 13px; }
-        .pt-login { max-width: 420px; margin: 0 auto; padding: 28px 16px; }
+        .pt-gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: #0e4d92 url('{{ asset('img/portal-login-bg.png') }}') center / cover no-repeat; }
+        .pt-gate::before { content: ''; position: fixed; inset: 0; background: rgba(13, 71, 161, 0.38); }
+        .pt-login { position: relative; z-index: 1; width: 100%; max-width: 420px; }
+        .pt-login .pt-card { border-top: 6px solid #1565C0; }
+        .pt-login .pt-name { margin: 0 0 8px; text-align: center; color: #1565C0; font-size: 28px; }
+        .pt-switch { margin: 14px 0 0; text-align: center; }
+        .pt-switch a { color: #1565C0; font-weight: 800; }
+        .pt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
         .pt-out { border: 0; background: #fee2e2; color: #b91c1c; height: 42px; border-radius: 12px; font-weight: 800; }
     </style>
 </head>

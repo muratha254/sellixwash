@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 class PwaController extends Controller
@@ -13,19 +15,29 @@ class PwaController extends Controller
         return $this->manifestResponse($scope, $scope, fleet_system_name() . ' point of sale');
     }
 
-    public function portalManifest(): Response
+    public function portalManifest(Request $request): Response
     {
         $scope = rtrim(url('/'), '/') . '/';
+        $slug = $request->route('company');
+        $company = is_string($slug) && $slug !== ''
+            ? Company::query()->where('slug', $slug)->where('is_active', true)->first()
+            : null;
+        if (is_string($slug) && $slug !== '' && ! $company) {
+            abort(404);
+        }
+        $start = $company
+            ? route('portal.company', ['company' => $company->slug])
+            : route('portal.home');
 
-        return $this->manifestResponse(route('portal.home'), $scope, 'Track your laundry and get a notice when it is ready for delivery.');
+        return $this->manifestResponse($start, $scope, 'Track your laundry and get a notice when it is ready for delivery.', $company ? $company->name : null);
     }
 
-    private function manifestResponse(string $startUrl, string $scope, string $description): Response
+    private function manifestResponse(string $startUrl, string $scope, string $description, ?string $appName = null): Response
     {
-        $name = fleet_system_name();
-        $short = fleet_system_short_name();
+        $name = $appName ?: fleet_system_name();
+        $short = $appName ?: fleet_system_short_name();
         if (mb_strlen($short) > 12) {
-            $short = 'Laundry';
+            $short = $appName ? mb_substr($short, 0, 12) : 'Laundry';
         }
 
         $payload = [

@@ -74,9 +74,17 @@ Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('p
 Route::get('/portal/manifest.webmanifest', [PwaController::class, 'portalManifest'])->name('pwa.portal-manifest');
 Route::get('/portal', [CustomerPortalController::class, 'home'])->name('portal.home');
 Route::post('/portal/login', [CustomerPortalController::class, 'login'])->middleware('throttle:10,1')->name('portal.login');
+Route::post('/portal/register', [CustomerPortalController::class, 'register'])->middleware('throttle:10,1')->name('portal.register');
 Route::post('/portal/book', [CustomerPortalController::class, 'book'])->middleware('throttle:20,1')->name('portal.book');
 Route::post('/portal/logout', [CustomerPortalController::class, 'logout'])->name('portal.logout');
 Route::get('/portal/alerts', [CustomerPortalController::class, 'alerts'])->name('portal.alerts');
+Route::get('/portal/{company}', [CustomerPortalController::class, 'home'])->name('portal.company')->where('company', '[A-Za-z0-9\-]+');
+Route::post('/portal/{company}/login', [CustomerPortalController::class, 'login'])->middleware('throttle:10,1')->name('portal.company.login')->where('company', '[A-Za-z0-9\-]+');
+Route::post('/portal/{company}/register', [CustomerPortalController::class, 'register'])->middleware('throttle:10,1')->name('portal.company.register')->where('company', '[A-Za-z0-9\-]+');
+Route::post('/portal/{company}/book', [CustomerPortalController::class, 'book'])->middleware('throttle:20,1')->name('portal.company.book')->where('company', '[A-Za-z0-9\-]+');
+Route::post('/portal/{company}/logout', [CustomerPortalController::class, 'logout'])->name('portal.company.logout')->where('company', '[A-Za-z0-9\-]+');
+Route::get('/portal/{company}/alerts', [CustomerPortalController::class, 'alerts'])->name('portal.company.alerts')->where('company', '[A-Za-z0-9\-]+');
+Route::get('/portal/{company}/manifest.webmanifest', [PwaController::class, 'portalManifest'])->name('pwa.portal-company-manifest')->where('company', '[A-Za-z0-9\-]+');
 Route::get('/pwa/version', [PwaController::class, 'version'])->name('pwa.version');
 Route::get('/sw.js', [PwaController::class, 'serviceWorker'])->name('pwa.sw');
 

@@ -68,12 +68,9 @@ class EnsureSubscription
             'owner.*',
             'pwa.manifest',
             'pwa.portal-manifest',
+            'pwa.portal-company-manifest',
             'pwa.sw',
-            'portal.home',
-            'portal.login',
-            'portal.book',
-            'portal.logout',
-            'portal.alerts'
+            'portal.*'
         );
     }
 }
