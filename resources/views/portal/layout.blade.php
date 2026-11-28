@@ -85,8 +85,8 @@
             .pt-tile { border-radius: 18px; }
         }
         .pt-meta, .pt-item { margin: 4px 0; color: #64748b; font-size: 13px; }
-        .pt-gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: #0e4d92 url('{{ asset('img/portal-login-bg.png') }}') center / cover no-repeat; }
-        .pt-gate::before { content: ''; position: fixed; inset: 0; background: rgba(13, 71, 161, 0.38); }
+        .pt-gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: #9aa0a6 url('{{ asset('img/portal-login-bg.jpg') }}?v=2') center / cover no-repeat; }
+        .pt-gate::before { content: ''; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.18); }
         .pt-login { position: relative; z-index: 1; width: 100%; max-width: 420px; }
         .pt-login .pt-card { border-top: 6px solid #1565C0; }
         .pt-login .pt-name { margin: 0 0 8px; text-align: center; color: #1565C0; font-size: 28px; }
