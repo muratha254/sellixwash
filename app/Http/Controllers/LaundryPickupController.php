@@ -109,8 +109,8 @@ class LaundryPickupController extends Controller
                 });
             })
             ->orderByDesc('id')
-            ->limit(100)
-            ->get();
+            ->paginate(25)
+            ->appends(['status' => $status, 'q' => $search]);
 
         return view('laundry.online.index', array_merge(fleet_shared_view_data(), [
             'activeMenu' => 'laundry-online.index',
