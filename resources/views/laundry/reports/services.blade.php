@@ -3,78 +3,130 @@
 @section('title', 'Service Report')
 
 @section('content')
+@include('layouts.partials.page-header', [
+    'title' => 'Service Report',
+    'subtitle' => 'Revenue by service for the selected dates',
+    'backUrl' => route('dashboard'),
+    'breadcrumbs' => [
+        ['label' => 'Home', 'url' => route('dashboard'), 'icon' => 'fa-home'],
+        ['label' => 'Service Report'],
+    ],
+])
+
 <style>
-    .sr h1 { margin: 0; font-size: 22px; }
-    .sr form { display: flex; gap: 8px; align-items: end; margin: 12px 0; flex-wrap: wrap; }
-    .sr label { display: block; font-size: 12px; color: #6b7686; }
-    .sr input, .sr select { border: 1px solid #e3e8ef; border-radius: 8px; padding: 6px 8px; }
-    .sr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 14px; }
-    .sr-cards div { background: #fff; border: 1px solid #e6ebf2; border-radius: 10px; padding: 10px; }
-    .sr-cards strong { display: block; font-size: 18px; }
-    .sr table { width: 100%; background: #fff; border-collapse: collapse; margin-bottom: 16px; }
-    .sr th { background: #8a5a2b; color: #fff; text-align: left; padding: 8px; }
-    .sr td { padding: 8px; border-bottom: 1px solid #f0f2f6; }
-    .num { text-align: right; }
+    .sr-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px 15px; background: #fafbfc; border-bottom: 1px solid #eef0f3; }
+    .sr-field { display: flex; flex-direction: column; min-width: 150px; }
+    .sr-field label { margin: 0 0 4px; color: #6b7280; font-size: 12px; font-weight: 600; }
+    .sr-field .form-control { height: 36px; }
+    .sr-actions { display: flex; gap: 8px; align-items: center; }
+    .sr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .sr-cards div { background: #fff; border: 1px solid #e5e7eb; border-top: 3px solid #1565C0; border-radius: 8px; padding: 12px 14px; color: #64748b; font-size: 13px; font-weight: 700; }
+    .sr-cards strong { display: block; margin-top: 4px; color: #243038; font-size: 20px; }
+    .sr-cards .sr-kg { border-top-color: #00BCD4; }
+    .sr-cards .sr-due { border-top-color: #dd4b39; }
+    .sr-num { text-align: right; }
+    .sr-gap { margin-top: 14px; }
 </style>
-<div class="sr">
-    <h1>Service Report</h1>
-    <form method="get">
-        <div><label>From</label><input type="date" name="from" value="{{ $filters['from'] }}"></div>
-        <div><label>To</label><input type="date" name="to" value="{{ $filters['to'] }}"></div>
-        <div>
-            <label>Category</label>
-            <select name="section">
+
+<div class="sx-box sx-items-card">
+    <form method="get" class="sr-filters">
+        <div class="sr-field">
+            <label for="sr-from">From</label>
+            <input id="sr-from" type="date" name="from" value="{{ $filters['from'] }}" class="form-control">
+        </div>
+        <div class="sr-field">
+            <label for="sr-to">To</label>
+            <input id="sr-to" type="date" name="to" value="{{ $filters['to'] }}" class="form-control">
+        </div>
+        <div class="sr-field">
+            <label for="sr-section">Category</label>
+            <select id="sr-section" name="section" class="form-control">
                 <option value="">All</option>
                 @foreach($sections as $key => $label)
                     <option value="{{ $key }}" {{ $filters['section'] === $key ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <button type="submit">Filter</button>
-        <a href="{{ route('reports.services') }}">Clear</a>
-        <button type="submit" formaction="{{ route('reports.services.pdf') }}">Print PDF</button>
+        <div class="sr-actions">
+            <button type="submit" class="btn btn-primary">Filter</button>
+            <a href="{{ route('reports.services') }}" class="btn btn-default">Clear</a>
+            <button type="submit" class="btn sx-btn-aqua" formaction="{{ route('reports.services.pdf') }}">Print PDF</button>
+        </div>
     </form>
-    <div class="sr-cards">
-        @foreach($sectionTotals as $row)
-            <div>{{ $row['label'] }}<strong>{{ $currencySymbol }} {{ number_format($row['revenue'], 2) }}</strong></div>
-        @endforeach
-        <div>Total KG<strong>{{ rtrim(rtrim(number_format($kilograms, 3), '0'), '.') }}</strong></div>
-        <div>Individual items<strong>{{ rtrim(rtrim(number_format($pieces, 3), '0'), '.') }}</strong></div>
-        <div>Outstanding<strong>{{ $currencySymbol }} {{ number_format($outstandingTotal, 2) }}</strong></div>
+</div>
+
+<div class="sr-cards">
+    @foreach($sectionTotals as $row)
+        <div>{{ $row['label'] }}<strong>{{ $currencySymbol }} {{ number_format($row['revenue'], 2) }}</strong></div>
+    @endforeach
+    <div class="sr-kg">Total KG<strong>{{ rtrim(rtrim(number_format($kilograms, 3), '0'), '.') }}</strong></div>
+    <div>Individual items<strong>{{ rtrim(rtrim(number_format($pieces, 3), '0'), '.') }}</strong></div>
+    <div class="sr-due">Outstanding<strong>{{ $currencySymbol }} {{ number_format($outstandingTotal, 2) }}</strong></div>
+</div>
+
+<div class="sx-box sx-items-card">
+    <div class="sx-items-toolbar">
+        <h3 class="sx-box-title" style="margin:0;">Services</h3>
     </div>
-    <table>
-        <thead>
-            <tr><th>Service</th><th>Category</th><th>Pricing</th><th class="num">KG</th><th class="num">Items</th><th class="num">Revenue</th></tr>
-        </thead>
-        <tbody>
-            @forelse($services as $row)
-                <tr>
-                    <td>{{ $row['name'] }}</td>
-                    <td>{{ $row['section'] }}</td>
-                    <td>{{ $row['method'] }}</td>
-                    <td class="num">{{ $row['kg'] > 0 ? rtrim(rtrim(number_format($row['kg'], 3), '0'), '.') : '—' }}</td>
-                    <td class="num">{{ $row['pieces'] > 0 ? rtrim(rtrim(number_format($row['pieces'], 3), '0'), '.') : '—' }}</td>
-                    <td class="num">{{ $currencySymbol }} {{ number_format($row['revenue'], 2) }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="6">No laundry orders in this range.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
-    <h2 style="font-size:16px;">Outstanding balances</h2>
-    <table>
-        <thead><tr><th>Order</th><th>Customer</th><th class="num">Balance</th></tr></thead>
-        <tbody>
-            @forelse($outstanding as $order)
-                <tr>
-                    <td>{{ $order->number }}</td>
-                    <td>{{ optional($order->customer)->name }}</td>
-                    <td class="num">{{ $currencySymbol }} {{ number_format((float) $order->balance, 2) }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="3">No balances due in this range.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+    <div class="sx-box-body sx-items-body">
+        <div class="table-responsive">
+            <table class="table table-bordered sx-gold-table" width="100%">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Category</th>
+                        <th>Pricing</th>
+                        <th class="sr-num">KG</th>
+                        <th class="sr-num">Items</th>
+                        <th class="sr-num">Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($services as $row)
+                        <tr>
+                            <td>{{ $row['name'] }}</td>
+                            <td>{{ $row['section'] }}</td>
+                            <td>{{ $row['method'] }}</td>
+                            <td class="sr-num">{{ $row['kg'] > 0 ? rtrim(rtrim(number_format($row['kg'], 3), '0'), '.') : '—' }}</td>
+                            <td class="sr-num">{{ $row['pieces'] > 0 ? rtrim(rtrim(number_format($row['pieces'], 3), '0'), '.') : '—' }}</td>
+                            <td class="sr-num">{{ $currencySymbol }} {{ number_format($row['revenue'], 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6">No laundry orders in this range.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="sx-box sx-items-card sr-gap">
+    <div class="sx-items-toolbar">
+        <h3 class="sx-box-title" style="margin:0;">Outstanding balances</h3>
+    </div>
+    <div class="sx-box-body sx-items-body">
+        <div class="table-responsive">
+            <table class="table table-bordered sx-gold-table" width="100%">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th class="sr-num">Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($outstanding as $order)
+                        <tr>
+                            <td>{{ $order->number }}</td>
+                            <td>{{ optional($order->customer)->name }}</td>
+                            <td class="sr-num">{{ $currencySymbol }} {{ number_format((float) $order->balance, 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3">No balances due in this range.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 @endsection
