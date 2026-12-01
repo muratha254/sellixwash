@@ -658,6 +658,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/customers/download', [CustomerController::class, 'download'])->name('customers.download');
         Route::get('/customers/statement', [CustomerController::class, 'statement'])->name('customers.statement');
         Route::get('/customers/{customer}/payments', [CustomerController::class, 'payments'])->name('customers.payments');
+        Route::get('/customers/{customer}/transactions', [CustomerController::class, 'transactions'])->name('customers.transactions');
     });
 
     Route::middleware('permission:customers.create')->group(function () {

@@ -23,27 +23,29 @@
         padding: 0 12px 0 34px; background: #f7f8fb; outline: none;
     }
     .cm-add {
-        border: 0; background: #5b4dff; color: #fff; height: 40px; padding: 0 16px;
+        border: 0; background: #1565C0; color: #fff; height: 40px; padding: 0 16px;
         border-radius: 10px; font-weight: 700; white-space: nowrap;
     }
-    .cm-add:hover { background: #493ce0; color: #fff; }
+    .cm-add:hover { background: #0D47A1; color: #fff; }
     .cm-table { width: 100%; border-collapse: collapse; }
     .cm-table th {
-        background: #a56b32; color: #fff; font-size: 12px; font-weight: 700;
+        background: #1565C0; color: #fff; font-size: 12px; font-weight: 700;
         letter-spacing: .04em; text-align: left; padding: 12px 14px;
     }
     .cm-table th:first-child { border-radius: 8px 0 0 0; }
     .cm-table th:last-child { border-radius: 0 8px 0 0; text-align: right; }
     .cm-table td { padding: 12px 14px; border-bottom: 1px solid #f0f2f5; color: #3a4150; font-size: 13px; vertical-align: middle; }
-    .cm-table tr:hover td { background: #fbf8f4; }
-    .cm-code { color: #2f6fed; font-weight: 700; }
-    .cm-name { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #2c3344; }
+    .cm-table tr:hover td { background: #E3F2FD; }
+    .cm-code { color: #1565C0; font-weight: 700; }
+    .cm-code a, .cm-name a { color: #1565C0; }
+    .cm-code a:hover, .cm-name a:hover { color: #0D47A1; text-decoration: underline; }
+    .cm-name { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #1565C0; }
     .cm-actions { text-align: right; white-space: nowrap; }
     .cm-actions form { display: inline; }
     .cm-edit, .cm-del {
         width: 30px; height: 30px; border: 0; border-radius: 8px; color: #fff; margin-left: 6px;
     }
-    .cm-edit { background: #f0b429; }
+    .cm-edit { background: #00BCD4; }
     .cm-del { background: #e25555; }
     .cm-none { padding: 36px 0; text-align: center; color: #8b93a7; }
     .cm-modal { position: fixed; inset: 0; background: rgba(24, 28, 38, .45); display: none; align-items: center; justify-content: center; z-index: 3000; padding: 16px; }
@@ -61,7 +63,8 @@
     .cm-req { color: #d92d20; }
     .cm-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
     .cm-cancel { height: 38px; padding: 0 16px; border-radius: 8px; border: 1px solid #d0d5dd; background: #fff; }
-    .cm-save { height: 38px; padding: 0 16px; border-radius: 8px; border: 0; background: #5b4dff; color: #fff; font-weight: 700; }
+    .cm-save { height: 38px; padding: 0 16px; border-radius: 8px; border: 0; background: #1565C0; color: #fff; font-weight: 700; }
+    .cm-save:hover { background: #0D47A1; }
     .cm-error { color: #d92d20; font-size: 12px; margin-top: 4px; }
     @media (max-width: 700px) {
         .cm-page { margin: -18px -12px; padding: 16px 12px 28px; }
@@ -111,8 +114,8 @@
                                 $haystack = strtolower(trim($customer->displayCode() . ' ' . $customer->name . ' ' . $mobile . ' ' . $customer->address));
                             @endphp
                             <tr data-search="{{ $haystack }}">
-                                <td class="cm-code">{{ $customer->displayCode() }}</td>
-                                <td class="cm-name">{{ $customer->name }}</td>
+                                <td class="cm-code"><a href="{{ route('customers.transactions', $customer) }}">{{ $customer->displayCode() }}</a></td>
+                                <td class="cm-name"><a href="{{ route('customers.transactions', $customer) }}">{{ $customer->name }}</a></td>
                                 <td>{{ $mobile ?: '—' }}</td>
                                 <td>{{ $customer->address ?: '—' }}</td>
                                 <td class="cm-actions">

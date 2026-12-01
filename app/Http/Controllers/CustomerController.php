@@ -37,6 +37,37 @@ class CustomerController extends Controller
         ]));
     }
 
+    public function transactions(Customer $customer)
+    {
+        $this->authorizePermission('customers.view');
+        abort_if($customer->is_walk_in, 404);
+
+        $base = Sale::query()
+            ->where('customer_id', $customer->id)
+            ->where('document_type', Sale::TYPE_LAUNDRY_ORDER)
+            ->where('status', '!=', Sale::STATUS_VOIDED);
+
+        $summary = (clone $base)
+            ->selectRaw('COALESCE(SUM(total), 0) as billed, COALESCE(SUM(paid_amount), 0) as paid, COALESCE(SUM(balance), 0) as due')
+            ->first();
+
+        $orders = (clone $base)
+            ->with('items')
+            ->orderByDesc('id')
+            ->paginate(25);
+
+        return view('customers.transactions', array_merge(fleet_shared_view_data(), [
+            'activeMenu' => 'customers.index',
+            'customer' => $customer,
+            'orders' => $orders,
+            'billed' => round((float) $summary->billed, 2),
+            'paid' => round((float) $summary->paid, 2),
+            'due' => round((float) $summary->due, 2),
+            'currencySymbol' => optional(auth()->user()->company)->currency_symbol ?: 'KSh',
+            'canOpenOrder' => auth()->user()->hasPermission('pos.view'),
+        ]));
+    }
+
     public function archived()
     {
         $this->authorizePermission('customers.view');

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use Tests\Support\CreatesSellixWorld;
 use Tests\TestCase;
 
@@ -72,5 +74,87 @@ class CustomerManagementTest extends TestCase
         $customer->refresh();
         $this->assertSame('CC0001', $customer->customer_code);
         $this->assertSame('PAPILIO GUEST LAUNDRY', $customer->name);
+    }
+
+    public function test_clicking_a_customer_opens_their_transactions(): void
+    {
+        $customer = Customer::query()->create([
+            'company_id' => $this->company->id,
+            'branch_id' => $this->branch->id,
+            'type' => Customer::TYPE_REGULAR,
+            'name' => 'PETER MUNIU',
+            'phone' => '0716036921',
+            'mobile' => '0716036921',
+            'is_walk_in' => false,
+            'is_active' => true,
+        ]);
+        $other = Customer::query()->create([
+            'company_id' => $this->company->id,
+            'branch_id' => $this->branch->id,
+            'type' => Customer::TYPE_REGULAR,
+            'name' => 'JOHN DOE',
+            'is_walk_in' => false,
+            'is_active' => true,
+        ]);
+
+        $sale = Sale::query()->create([
+            'company_id' => $this->company->id,
+            'branch_id' => $this->branch->id,
+            'user_id' => $this->admin->id,
+            'customer_id' => $customer->id,
+            'document_type' => Sale::TYPE_LAUNDRY_ORDER,
+            'number' => 'LO-PETER',
+            'sale_date' => '2026-11-24',
+            'status' => Sale::STATUS_COMPLETED,
+            'payment_status' => Sale::PAYMENT_UNPAID,
+            'laundry_status' => 'washing',
+            'subtotal' => 100,
+            'total' => 100,
+            'paid_amount' => 0,
+            'balance' => 100,
+        ]);
+        SaleItem::query()->create([
+            'company_id' => $this->company->id,
+            'sale_id' => $sale->id,
+            'name' => 'Normal Washing',
+            'quantity' => 1,
+            'measure' => 1,
+            'measure_unit' => 'kg',
+            'unit_price' => 100,
+            'line_total' => 100,
+        ]);
+        Sale::query()->create([
+            'company_id' => $this->company->id,
+            'branch_id' => $this->branch->id,
+            'user_id' => $this->admin->id,
+            'customer_id' => $other->id,
+            'document_type' => Sale::TYPE_LAUNDRY_ORDER,
+            'number' => 'LO-JOHN',
+            'sale_date' => '2026-11-24',
+            'status' => Sale::STATUS_COMPLETED,
+            'payment_status' => Sale::PAYMENT_PAID,
+            'laundry_status' => 'ready',
+            'subtotal' => 50,
+            'total' => 50,
+            'paid_amount' => 50,
+            'balance' => 0,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('customers.index'))
+            ->assertOk()
+            ->assertSee(route('customers.transactions', $customer), false);
+
+        $this->actingAsAdmin()
+            ->get(route('customers.transactions', $customer))
+            ->assertOk()
+            ->assertSee('PETER MUNIU')
+            ->assertSee('LO-PETER')
+            ->assertSee('Normal Washing')
+            ->assertSee('KSh 100.00')
+            ->assertSee('Washing')
+            ->assertSee('Unpaid')
+            ->assertDontSee('LO-JOHN')
+            ->assertDontSee('JOHN DOE');
     }
 }
