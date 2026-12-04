@@ -189,14 +189,6 @@
             'show' => $can('expenses.view'),
         ],
         [
-            'key' => 'sales.orders',
-            'heading' => 'Transactions',
-            'label' => 'Delivery & Dispatch',
-            'icon' => 'fa-truck',
-            'url' => route('sales.orders'),
-            'show' => $can('sales.create') || $can('pos.operate') || $can('pos.view'),
-        ],
-        [
             'key' => 'payments',
             'heading' => 'Finance',
             'label' => 'Payment',
