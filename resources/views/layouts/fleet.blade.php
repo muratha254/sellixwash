@@ -187,6 +187,37 @@
                 });
             }
 
+            if (sidebar) {
+                var scrollKey = 'fleet-sidebar-scroll';
+                var saveSidebarScroll = function () {
+                    try { sessionStorage.setItem(scrollKey, String(sidebar.scrollTop)); } catch (err) {}
+                };
+                try {
+                    var savedScroll = sessionStorage.getItem(scrollKey);
+                    if (savedScroll !== null) sidebar.scrollTop = parseInt(savedScroll, 10) || 0;
+                } catch (err) {}
+
+                var pinInSidebar = function (target) {
+                    var box = sidebar.getBoundingClientRect();
+                    var rect = target.getBoundingClientRect();
+                    sidebar.scrollTop += rect.top - box.top - 8;
+                    saveSidebarScroll();
+                };
+
+                sidebar.addEventListener('scroll', saveSidebarScroll);
+                sidebar.addEventListener('click', saveSidebarScroll);
+
+                var activeLink = sidebar.querySelector('.fleet-submenu li.active > a')
+                    || sidebar.querySelector('.fleet-menu > li.active > a');
+                if (activeLink) {
+                    var box = sidebar.getBoundingClientRect();
+                    var rect = activeLink.getBoundingClientRect();
+                    if (rect.top < box.top + 8 || rect.bottom > box.bottom - 8) {
+                        pinInSidebar(activeLink);
+                    }
+                }
+            }
+
             document.querySelectorAll('.fleet-submenu-toggle').forEach(function (link) {
                 link.addEventListener('click', function (e) {
                     var href = this.getAttribute('href') || '#';
@@ -195,8 +226,15 @@
                         var item = this.closest('.has-submenu');
                         if (item) {
                             item.classList.toggle('open');
-                            if (item.classList.contains('open')) {
-                                item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                            if (item.classList.contains('open') && sidebar) {
+                                var submenu = item.querySelector(':scope > .fleet-submenu');
+                                if (submenu) {
+                                    var box = sidebar.getBoundingClientRect();
+                                    var sub = submenu.getBoundingClientRect();
+                                    if (sub.top < box.top + 8 || sub.bottom > box.bottom - 8) {
+                                        pinInSidebar(this);
+                                    }
+                                }
                             }
                         }
                     }
