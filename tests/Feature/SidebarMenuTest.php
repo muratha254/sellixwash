@@ -33,7 +33,15 @@ class SidebarMenuTest extends TestCase
             ->assertSee('menu-label">Purchase', false)
             ->assertSee('Purchase List', false)
             ->assertSee(route('suppliers.index'), false)
-            ->assertSee('Sales Reports', false);
+            ->assertSee('Sales Reports', false)
+            ->assertDontSee('Stock/Products Reports', false)
+            ->assertDontSee('Loyalty Points Report', false)
+            ->assertDontSee('Expired Items Report', false)
+            ->assertDontSee('Employee Clearance', false)
+            ->assertDontSee('Cashier Clearance', false)
+            ->assertDontSee('Item Sales Report', false)
+            ->assertDontSee('Items Category-Summary', false)
+            ->assertDontSee('Item Sales Report-Summary', false);
     }
 
     public function test_cashier_sidebar_hides_modules_outside_the_role(): void
@@ -61,7 +69,9 @@ class SidebarMenuTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('menu-label">Reports Manager', false)
-            ->assertSee('Stock Report', false)
+            ->assertDontSee('Stock/Products Reports', false)
+            ->assertDontSee('Loyalty Points Report', false)
+            ->assertDontSee('Expired Items Report', false)
             ->assertSee('Purchase Report', false)
             ->assertDontSee('Employee Clearance', false)
             ->assertDontSee('Tax Report', false)
