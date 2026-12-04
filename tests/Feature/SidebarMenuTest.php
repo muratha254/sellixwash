@@ -34,6 +34,10 @@ class SidebarMenuTest extends TestCase
             ->assertSee('Purchase List', false)
             ->assertSee(route('suppliers.index'), false)
             ->assertSee('Sales Reports', false)
+            ->assertSee('Transaction Report', false)
+            ->assertSee('Service Report', false)
+            ->assertSee('Daily Report', false)
+            ->assertSee('Earnings Report', false)
             ->assertDontSee('Stock/Products Reports', false)
             ->assertDontSee('Loyalty Points Report', false)
             ->assertDontSee('Expired Items Report', false)
@@ -51,13 +55,17 @@ class SidebarMenuTest extends TestCase
             ->assertOk()
             ->assertSee('menu-label">Dashboard', false)
             ->assertDontSee('menu-label">Transaction Entry', false)
-            ->assertSee('menu-label">Transaction Report', false)
+            ->assertDontSee('menu-label">Transaction Report', false)
+            ->assertSee('Reports Manager', false)
+            ->assertSee('Transaction Report', false)
+            ->assertDontSee('Service Report', false)
+            ->assertDontSee('Daily Report', false)
+            ->assertDontSee('Earnings Report', false)
             ->assertSee('Change Password', false)
             ->assertDontSee('menu-label">Purchase', false)
             ->assertDontSee('User Management', false)
             ->assertDontSee('Chart of Accounts', false)
-            ->assertDontSee('Human Resource', false)
-            ->assertDontSee('Reports Manager', false);
+            ->assertDontSee('Human Resource', false);
 
         $this->get(route('purchases.index'))->assertForbidden();
         $this->get(route('users.index'))->assertForbidden();

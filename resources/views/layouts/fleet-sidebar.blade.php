@@ -39,7 +39,8 @@
     $accountingOpen = strpos((string) $active, 'accounting') === 0;
     $documentsOpen = strpos((string) $active, 'documents') === 0;
     $manufacturingOpen = strpos((string) $active, 'manufacturing') === 0;
-    $reportsOpen = strpos((string) $active, 'reports') === 0;
+    $reportsOpen = strpos((string) $active, 'reports') === 0
+        || in_array($active, ['transactions.report', 'daily-report', 'earnings'], true);
     $usersOpen = in_array($active, ['users.index', 'users.create', 'users.logs', 'roles.index'], true)
         || strpos((string) $active, 'users') === 0
         || strpos((string) $active, 'roles') === 0;
@@ -144,30 +145,6 @@
             'show' => $can('pos.view'),
         ],
         [
-            'key' => 'transactions.report',
-            'heading' => 'Transactions',
-            'label' => 'Transaction Report',
-            'icon' => 'fa-file-text-o',
-            'url' => route('transactions.report'),
-            'show' => $can('sales.view'),
-        ],
-        [
-            'key' => 'reports.services',
-            'heading' => 'Transactions',
-            'label' => 'Service Report',
-            'icon' => 'fa-bar-chart',
-            'url' => route('reports.services'),
-            'show' => $can('reports.view'),
-        ],
-        [
-            'key' => 'daily-report',
-            'heading' => 'Transactions',
-            'label' => 'Daily Report',
-            'icon' => 'fa-calendar',
-            'url' => route('reports.daily'),
-            'show' => $can('reports.view'),
-        ],
-        [
             'key' => 'purchases',
             'heading' => 'Transactions',
             'label' => 'Purchase',
@@ -195,14 +172,6 @@
             'icon' => 'fa-money',
             'url' => $can('reports.sales') ? route('reports.sales.payments') : route('sales.index'),
             'show' => $can('payments.view') || $can('payments.create'),
-        ],
-        [
-            'key' => 'earnings',
-            'heading' => 'Finance',
-            'label' => 'Earnings Report',
-            'icon' => 'fa-line-chart',
-            'url' => $can('accounting.view') ? route('accounting.profit-loss') : route('reports.sales.sales'),
-            'show' => $can('accounting.view') || $can('reports.sales'),
         ],
         [
             'key' => 'products.labels',
@@ -257,6 +226,10 @@
             'show' => $can('reports.view'),
             'open' => $reportsOpen,
             'children' => [
+                ['key' => 'transactions.report', 'label' => 'Transaction Report', 'icon' => 'fa-file-text-o', 'url' => route('transactions.report'), 'show' => $can('sales.view')],
+                ['key' => 'reports.services', 'label' => 'Service Report', 'icon' => 'fa-bar-chart', 'url' => route('reports.services'), 'show' => $can('reports.view')],
+                ['key' => 'daily-report', 'label' => 'Daily Report', 'icon' => 'fa-calendar', 'url' => route('reports.daily'), 'show' => $can('reports.view')],
+                ['key' => 'earnings', 'label' => 'Earnings Report', 'icon' => 'fa-line-chart', 'url' => $can('accounting.view') ? route('accounting.profit-loss') : route('reports.sales.sales'), 'show' => $can('accounting.view') || $can('reports.sales')],
                 [
                     'key' => 'reports.summary',
                     'label' => 'Summary Reports',
