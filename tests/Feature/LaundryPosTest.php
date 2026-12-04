@@ -51,7 +51,8 @@ class LaundryPosTest extends TestCase
             ->assertOk()
             ->assertSee('Individual Laundry Items')
             ->assertSee('Curtain Wash')
-            ->assertSee('Per Item');
+            ->assertSee('Per Item')
+            ->assertSee('KSh 120.00 to 240.00');
 
         $service = LaundryService::query()->where('name', 'Curtain Wash')->first();
         $this->actingAsAdmin()

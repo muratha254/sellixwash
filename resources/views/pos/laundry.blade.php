@@ -121,7 +121,20 @@
                         @if($services->isNotEmpty())
                             <optgroup label="{{ $label }}">
                                 @foreach($services as $service)
-                                    <option value="{{ $service->id }}">{{ $service->name }} · {{ $service->methodLabel() }}</option>
+                                    @php
+                                        $ratePrices = $service->pricing_method === 'fixed'
+                                            ? collect()
+                                            : $service->rates->map(function ($rate) { return (float) $rate->price; });
+                                        if ($ratePrices->isNotEmpty()) {
+                                            $low = $ratePrices->min();
+                                            $high = $ratePrices->max();
+                                            $priceText = $currencySymbol . ' ' . number_format($low, 2) . (abs($low - $high) < 0.001 ? '' : ' to ' . number_format($high, 2));
+                                        } else {
+                                            $suffix = $service->pricing_method === 'per_kg' ? ' / KG' : ($service->pricing_method === 'per_item' ? ' each' : '');
+                                            $priceText = $currencySymbol . ' ' . number_format((float) $service->price, 2) . $suffix;
+                                        }
+                                    @endphp
+                                    <option value="{{ $service->id }}">{{ $service->name }} · {{ $service->methodLabel() }} · {{ $priceText }}</option>
                                 @endforeach
                             </optgroup>
                         @endif
@@ -265,6 +278,21 @@
     function esc(value) {
         return String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     }
+    function priceLabel(service) {
+        var rates = service.method === 'fixed' ? [] : (service.rates || []);
+        if (rates.length) {
+            var low = Number(rates[0].price);
+            var high = low;
+            rates.forEach(function (rate) {
+                var price = Number(rate.price);
+                if (price < low) low = price;
+                if (price > high) high = price;
+            });
+            return money + ' ' + fmt(low) + (Math.abs(low - high) < 0.001 ? '' : ' to ' + fmt(high));
+        }
+        var suffix = service.method === 'per_kg' ? ' / KG' : (service.method === 'per_item' ? ' each' : '');
+        return money + ' ' + fmt(service.price) + suffix;
+    }
     function productOptions(selected) {
         var html = '<option value="">-Select-</option>';
         sectionOrder.forEach(function (key) {
@@ -272,7 +300,7 @@
             if (!items.length) return;
             html += '<optgroup label="' + esc(sectionLabels[key] || key) + '">';
             items.forEach(function (service) {
-                html += '<option value="' + service.id + '"' + (String(selected) === String(service.id) ? ' selected' : '') + '>' + esc(service.name) + '</option>';
+                html += '<option value="' + service.id + '"' + (String(selected) === String(service.id) ? ' selected' : '') + '>' + esc(service.name + ' · ' + priceLabel(service)) + '</option>';
             });
             html += '</optgroup>';
         });
@@ -342,7 +370,7 @@
                 return '<tr><td><select data-product="' + index + '">' + productOptions(line.service_id) + '</select>'
                     + (rates ? '<select class="lp-rate" data-rate="' + index + '">' + rates + '</select>' : '')
                     + (line.method_label ? '<div class="lp-meta">' + esc(line.method_label) + (service && service.min && line.method === 'per_kg' ? ' · minimum ' + service.min + ' KG' : '') + '</div>' : '')
-                    + '</td><td>' + qty + '</td><td><input value="' + (line.service_id ? fmt(line.price) : '0.00') + '" readonly></td><td><input class="lp-line-total" value="' + (line.service_id ? fmt(line.total) : '0.00') + '" readonly></td><td><button type="button" class="lp-remove" data-remove="' + index + '" title="Remove">&times;</button></td></tr>';
+                    + '</td><td>' + qty + '</td><td><input value="' + (line.service_id ? esc(money + ' ' + fmt(line.price)) : '0.00') + '" readonly></td><td><input class="lp-line-total" value="' + (line.service_id ? esc(money + ' ' + fmt(line.total)) : '0.00') + '" readonly></td><td><button type="button" class="lp-remove" data-remove="' + index + '" title="Remove">&times;</button></td></tr>';
             }).join('');
         }
         var parts = grandParts();
