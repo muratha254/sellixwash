@@ -9,7 +9,7 @@
         .muted { color: #666; font-size: 11px; margin-bottom: 8px; }
         table { width: 100%; border-collapse: collapse; }
         th, td { border: 1px solid #ddd; padding: 6px 8px; }
-        th { background: #a56b32; color: #fff; text-align: left; }
+        th { background: #1565C0; color: #fff; text-align: left; }
         .num { text-align: center; }
     </style>
 </head>
