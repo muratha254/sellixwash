@@ -143,6 +143,7 @@ class CustomerManagementTest extends TestCase
         $this->actingAsAdmin()
             ->get(route('customers.index'))
             ->assertOk()
+            ->assertSee('View')
             ->assertSee(route('customers.transactions', $customer), false);
 
         $this->actingAsAdmin()

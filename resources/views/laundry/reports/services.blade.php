@@ -22,8 +22,9 @@
     .sr-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .sr-cards div { background: #fff; border: 1px solid #e5e7eb; border-top: 3px solid #1565C0; border-radius: 8px; padding: 12px 14px; color: #64748b; font-size: 13px; font-weight: 700; }
     .sr-cards strong { display: block; margin-top: 4px; color: #243038; font-size: 20px; }
-    .sr-cards .sr-kg { border-top-color: #00BCD4; }
+    .sr-cards .sr-total, .sr-cards .sr-kg { border-top-color: #00BCD4; }
     .sr-cards .sr-due { border-top-color: #dd4b39; }
+    .sr-total-row td { font-weight: 800; background: #E0F7FA; }
     .sr-num { text-align: right; }
     .sr-gap { margin-top: 14px; }
 </style>
@@ -56,6 +57,7 @@
 </div>
 
 <div class="sr-cards">
+    <div class="sr-total">Total amount<strong>{{ $currencySymbol }} {{ number_format($revenue, 2) }}</strong></div>
     @foreach($sectionTotals as $row)
         <div>{{ $row['label'] }}<strong>{{ $currencySymbol }} {{ number_format($row['revenue'], 2) }}</strong></div>
     @endforeach
@@ -95,6 +97,16 @@
                         <tr><td colspan="6">No laundry orders in this range.</td></tr>
                     @endforelse
                 </tbody>
+                @if($services->isNotEmpty())
+                    <tfoot>
+                        <tr class="sr-total-row">
+                            <td colspan="3">Total amount</td>
+                            <td class="sr-num">{{ rtrim(rtrim(number_format($kilograms, 3), '0'), '.') }}</td>
+                            <td class="sr-num">{{ rtrim(rtrim(number_format($pieces, 3), '0'), '.') }}</td>
+                            <td class="sr-num">{{ $currencySymbol }} {{ number_format($revenue, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
     </div>
@@ -125,6 +137,14 @@
                         <tr><td colspan="3">No balances due in this range.</td></tr>
                     @endforelse
                 </tbody>
+                @if($outstanding->isNotEmpty())
+                    <tfoot>
+                        <tr class="sr-total-row">
+                            <td colspan="2">Total amount</td>
+                            <td class="sr-num">{{ $currencySymbol }} {{ number_format($outstandingTotal, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
     </div>

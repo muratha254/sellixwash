@@ -17,6 +17,7 @@
     <p>
         KG {{ rtrim(rtrim(number_format($kilograms, 3), '0'), '.') }}
         · Items {{ rtrim(rtrim(number_format($pieces, 3), '0'), '.') }}
+        · Total {{ $currencySymbol }} {{ number_format($revenue, 2) }}
         · Outstanding {{ $currencySymbol }} {{ number_format($outstandingTotal, 2) }}
     </p>
     <table>
@@ -40,6 +41,16 @@
                 </tr>
             @endforeach
         </tbody>
+        @if($services->isNotEmpty())
+            <tfoot>
+                <tr>
+                    <td colspan="2"><strong>Total amount</strong></td>
+                    <td class="num"><strong>{{ number_format($kilograms, 3) }}</strong></td>
+                    <td class="num"><strong>{{ number_format($pieces, 3) }}</strong></td>
+                    <td class="num"><strong>{{ number_format($revenue, 2) }}</strong></td>
+                </tr>
+            </tfoot>
+        @endif
     </table>
 </body>
 </html>

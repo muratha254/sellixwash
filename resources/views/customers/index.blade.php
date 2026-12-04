@@ -42,6 +42,12 @@
     .cm-name { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: #1565C0; }
     .cm-actions { text-align: right; white-space: nowrap; }
     .cm-actions form { display: inline; }
+    .cm-view {
+        display: inline-block; height: 30px; line-height: 30px; padding: 0 10px;
+        border-radius: 8px; background: #1565C0; color: #fff; font-size: 12px; font-weight: 700;
+        vertical-align: middle;
+    }
+    .cm-view:hover, .cm-view:focus { background: #0D47A1; color: #fff; text-decoration: none; }
     .cm-edit, .cm-del {
         width: 30px; height: 30px; border: 0; border-radius: 8px; color: #fff; margin-left: 6px;
     }
@@ -119,6 +125,7 @@
                                 <td>{{ $mobile ?: '—' }}</td>
                                 <td>{{ $customer->address ?: '—' }}</td>
                                 <td class="cm-actions">
+                                    <a class="cm-view" href="{{ route('customers.transactions', $customer) }}">View</a>
                                     @if($canUpdate)
                                         <button type="button" class="cm-edit" title="Edit"
                                             data-url="{{ route('customers.master.update', $customer) }}"
